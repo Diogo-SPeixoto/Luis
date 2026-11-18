@@ -1,26 +1,76 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  /* Verde-mata: cor principal da marca */
+  --color-forest-50: #f1f6f3;
+  --color-forest-100: #dce9e1;
+  --color-forest-200: #b9d3c3;
+  --color-forest-300: #8db59e;
+  --color-forest-400: #5f9277;
+  --color-forest-500: #3f765b;
+  --color-forest-600: #2f5e48;
+  --color-forest-700: #264b3a;
+  --color-forest-800: #1f3c2f;
+  --color-forest-900: #193126;
+
+  /* Terracota: destaque para ações */
+  --color-clay-50: #fbf3ee;
+  --color-clay-100: #f6e2d6;
+  --color-clay-400: #d98a5f;
+  --color-clay-500: #c96d3f;
+  --color-clay-600: #b25832;
+  --color-clay-700: #8f4429;
+
+  /* Areia: fundos suaves */
+  --color-sand-50: #fbf9f5;
+  --color-sand-100: #f5f1ea;
+  --color-sand-200: #ebe4d8;
+
+  --color-ink: #1d211f;
+  --color-muted: #6b716d;
+  --color-line: #e6e3dd;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #ffffff;
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-forest-200);
+}
+
+/* react-day-picker: cores da marca */
+.rdp-root {
+  --rdp-accent-color: var(--color-forest-700);
+  --rdp-accent-background-color: var(--color-forest-50);
+  --rdp-range_middle-background-color: var(--color-forest-50);
+  --rdp-range_middle-color: var(--color-ink);
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-width: 38px;
+  font-size: 14px;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[fadeUp_\.6s_ease-out\] { animation: none; }
 }

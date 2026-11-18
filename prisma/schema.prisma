@@ -1,0 +1,329 @@
+// Natura Explore — modelo de dados da demo
+// Campos de "status" são String; os valores válidos ficam em src/lib/constants.ts
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  avatarUrl    String?
+  bio          String?
+  role         String   @default("GUEST") // GUEST | OWNER | ADMIN
+  originCity   String? // última cidade de saída informada ("Belo Horizonte - MG")
+  createdAt    DateTime @default(now())
+
+  properties    Property[]     @relation("OwnerProperties")
+  bookings      Booking[]
+  favorites     Favorite[]
+  reviews       Review[]
+  subscriptions Subscription[]
+}
+
+model City {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  state       String
+  tagline     String
+  description String
+  coverUrl    String
+  latitude    Float?
+  longitude   Float?
+  // JSON: [{ from: "Belo Horizonte", km: 330, hours: "4h30", tip: "..." }]
+  roadTrips   String   @default("[]")
+  createdAt   DateTime @default(now())
+
+  properties  Property[]
+  experiences Experience[]
+  kits        ExperienceKit[]
+}
+
+/// Categorias editáveis pela administração.
+/// kind = HOSPEDAGEM (casa, pousada, chalé, motorhome…) ou EXPERIENCIA (caiaque, mergulho…)
+model Category {
+  id        String   @id @default(cuid())
+  kind      String
+  slug      String
+  name      String
+  plural    String? // usado nos atalhos da home ("Casas de temporada")
+  icon      String   @default("home")
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  properties  Property[]   @relation("PropertyType")
+  experiences Experience[] @relation("ExperienceCategory")
+
+  @@unique([kind, slug])
+}
+
+model Property {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  title          String
+  summary        String
+  story          String // "Por trás da casa" — texto humanizado da curadoria
+  hostStory      String?
+  maxGuests      Int
+  bedrooms       Int
+  beds           Int
+  bathrooms      Int
+  suites         Int      @default(0)
+  // JSON: [{ name: "Quarto 1", suite: true, beds: { casal: 1, solteiro: 1, beliche: 0, sofaCama: 0 } }]
+  rooms          String   @default("[]")
+  pricePerNight  Int // em reais
+  cleaningFee    Int      @default(0)
+  amenities      String   @default("[]") // JSON string[]
+  sustainability String   @default("[]") // JSON string[]
+  petFriendly    Boolean  @default(false)
+  kidFriendly    Boolean  @default(true)
+  neighborhood   String?
+  driveTip       String? // dica de estrada / acesso de carro
+  latitude       Float?
+  longitude      Float?
+  videoUrl       String?
+  instagramUrl   String?
+  status         String   @default("RASCUNHO") // RASCUNHO | EM_CURADORIA | PUBLICADO | PAUSADO
+  curation       String   @default("{}") // JSON { visita, fotos, video, redes, sustentavel }
+  curationNotes  String?
+  featured       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  typeId  String
+  type    Category @relation("PropertyType", fields: [typeId], references: [id])
+  cityId  String
+  city    City     @relation(fields: [cityId], references: [id])
+  ownerId String?
+  owner   User?    @relation("OwnerProperties", fields: [ownerId], references: [id])
+
+  images    PropertyImage[]
+  bookings  Booking[]
+  views     PropertyView[]
+  favorites Favorite[]
+  reviews   Review[]
+  kits      ExperienceKit[]
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  url        String
+  caption    String?
+  position   Int      @default(0)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Experience {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  title          String
+  summary        String
+  description    String
+  durationHours  Float
+  pricePerPerson Int
+  difficulty     String   @default("LEVE") // LEVE | MODERADA | DESAFIADORA
+  minAge         Int      @default(0)
+  includes       String   @default("[]") // JSON string[]
+  meetingPoint   String?
+  partnerName    String?
+  imageUrl       String // capa
+  gallery        String   @default("[]") // JSON string[] — fotos extras
+  videoUrl       String?
+  status         String   @default("PUBLICADO") // RASCUNHO | PUBLICADO | PAUSADO
+  createdAt      DateTime @default(now())
+
+  categoryId String
+  category   Category @relation("ExperienceCategory", fields: [categoryId], references: [id])
+  cityId     String
+  city       City     @relation(fields: [cityId], references: [id])
+
+  kitItems     KitItem[]
+  bookingItems BookingItem[]
+}
+
+model ExperienceKit {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  summary     String
+  description String
+  days        Int      @default(2)
+  price       Int // preço do pacote por família (até maxPeople)
+  maxPeople   Int      @default(4)
+  imageUrl    String // capa
+  gallery     String   @default("[]") // JSON string[]
+  status      String   @default("PUBLICADO")
+  createdAt   DateTime @default(now())
+
+  cityId     String
+  city       City      @relation(fields: [cityId], references: [id])
+  propertyId String?
+  property   Property? @relation(fields: [propertyId], references: [id])
+
+  items        KitItem[]
+  bookingItems BookingItem[]
+}
+
+model KitItem {
+  id           String        @id @default(cuid())
+  kitId        String
+  kit          ExperienceKit @relation(fields: [kitId], references: [id], onDelete: Cascade)
+  experienceId String
+  experience   Experience    @relation(fields: [experienceId], references: [id])
+  day          Int           @default(1)
+}
+
+model Booking {
+  id          String   @id @default(cuid())
+  checkIn     DateTime
+  checkOut    DateTime
+  guests      Int
+  message     String?
+  totalPrice  Int // o que o hóspede paga
+  status      String   @default("PENDENTE") // PENDENTE | CONFIRMADA | RECUSADA | CANCELADA
+  originCity  String? // cidade de onde a família sai
+  originState String?
+  distanceKm  Int? // estimativa na hora do pedido
+  // Clube: noites cobertas pelo crédito e quanto o anfitrião recebe por elas
+  clubNights  Int      @default(0)
+  clubPayout  Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  guestId    String
+  guest      User     @relation(fields: [guestId], references: [id])
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id])
+
+  items      BookingItem[]
+  clubCredit ClubCredit?
+}
+
+model BookingItem {
+  id           String         @id @default(cuid())
+  bookingId    String
+  booking      Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  experienceId String?
+  experience   Experience?    @relation(fields: [experienceId], references: [id])
+  kitId        String?
+  kit          ExperienceKit? @relation(fields: [kitId], references: [id])
+  participants Int
+  price        Int
+}
+
+model PropertyView {
+  id         String   @id @default(cuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@index([propertyId, createdAt])
+}
+
+model Favorite {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([userId, propertyId])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  rating     Int
+  comment    String
+  createdAt  DateTime @default(now())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Página inicial ----------
+
+model Banner {
+  id        String   @id @default(cuid())
+  placement String   @default("HERO") // HERO (carrossel do topo) | FAIXA (faixa no meio da página)
+  eyebrow   String? // texto pequeno acima do título
+  title     String
+  subtitle  String?
+  imageUrl  String
+  ctaLabel  String?
+  ctaHref   String?
+  active    Boolean  @default(true)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+/// Textos editáveis do site (chave → valor). Os padrões ficam em src/lib/home-content.ts
+model SiteSetting {
+  key   String @id
+  value String
+}
+
+// ---------- Clube de assinatura ----------
+
+model ClubPlan {
+  id                   String   @id @default(cuid())
+  slug                 String   @unique
+  name                 String
+  tagline              String
+  monthlyPrice         Int // R$/mês
+  commitmentMonths     Int      @default(12)
+  creditsPerYear       Int      @default(12) // escapadas por ciclo (0 = só benefícios)
+  nightsPerCredit      Int      @default(2)
+  creditValidityMonths Int      @default(1) // 1 = vale só no mês; 2 = acumula para o mês seguinte
+  maxGuests            Int      @default(4)
+  maxNightlyPrice      Int      @default(0) // casas com diária até este valor (0 = todas)
+  weekendsIncluded     Boolean  @default(false)
+  lodgingDiscount      Int      @default(0) // % de desconto nas noites pagas
+  experienceDiscount   Int      @default(0) // % de desconto em experiências e kits
+  ownerPayoutRate      Int      @default(60) // % da diária pública repassada ao anfitrião nas noites do clube
+  perks                String   @default("[]") // JSON string[]
+  highlighted          Boolean  @default(false)
+  active               Boolean  @default(true)
+  position             Int      @default(0)
+  createdAt            DateTime @default(now())
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id           String    @id @default(cuid())
+  status       String    @default("ATIVA") // ATIVA | CANCELADA | ENCERRADA
+  startedAt    DateTime
+  endsAt       DateTime
+  monthlyPrice Int // preço travado na assinatura
+  canceledAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  userId String
+  user   User     @relation(fields: [userId], references: [id])
+  planId String
+  plan   ClubPlan @relation(fields: [planId], references: [id])
+
+  credits ClubCredit[]
+}
+
+/// Um crédito = uma escapada. Vale para viagens com chegada entre availableFrom e expiresAt.
+model ClubCredit {
+  id             String       @id @default(cuid())
+  month          Int // 1..12 dentro do ciclo
+  availableFrom  DateTime
+  expiresAt      DateTime
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  bookingId      String?      @unique
+  booking        Booking?     @relation(fields: [bookingId], references: [id])
+}

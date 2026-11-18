@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/src/generated/prisma
+
+!.env.example
+
+# banco SQLite local
+/prisma/dev.db
+/prisma/dev.db-journal
+
+# fotos e vídeos enviados pelo admin
+/uploads
