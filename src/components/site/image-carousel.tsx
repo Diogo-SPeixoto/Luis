@@ -4,8 +4,10 @@ import Image from "next/image";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/i18n/client";
 
 export function ImageCarousel({ images, alt, priority }: { images: string[]; alt: string; priority?: boolean }) {
+  const { t } = useI18n();
   const [index, setIndex] = useState(0);
   const count = images.length;
   if (count === 0) return <div className="h-full w-full bg-sand-100" />;
@@ -30,7 +32,7 @@ export function ImageCarousel({ images, alt, priority }: { images: string[]; alt
         <>
           <button
             type="button"
-            aria-label="Foto anterior"
+            aria-label={t.cards.prevPhoto}
             onClick={(e) => go(e, -1)}
             className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 opacity-0 shadow transition-opacity group-hover/carousel:opacity-100"
           >
@@ -38,7 +40,7 @@ export function ImageCarousel({ images, alt, priority }: { images: string[]; alt
           </button>
           <button
             type="button"
-            aria-label="Próxima foto"
+            aria-label={t.cards.nextPhoto}
             onClick={(e) => go(e, 1)}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1.5 opacity-0 shadow transition-opacity group-hover/carousel:opacity-100"
           >

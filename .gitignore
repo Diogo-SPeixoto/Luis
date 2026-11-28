@@ -47,6 +47,12 @@ next-env.d.ts
 # banco SQLite local
 /prisma/dev.db
 /prisma/dev.db-journal
+/prisma/test.db
+/prisma/test.db-journal
+/prisma/e2e.db
+/prisma/e2e.db-journal
+/test-results
+/playwright-report
 
 # fotos e vídeos enviados pelo admin
 /uploads

@@ -5,7 +5,12 @@ import { getCurrentUser } from "@/lib/auth";
 import { getActiveSubscription, getCategories, getCities, getFavoriteIds, getPublishedProperties } from "@/lib/queries";
 import { categoryIcon } from "@/lib/icons";
 import { planCoversProperty } from "@/lib/club";
-import { cn, dateRange, plural } from "@/lib/format";
+import { cn } from "@/lib/format";
+import { getI18n } from "@/i18n/server";
+import { fmt, pl } from "@/i18n/config";
+import { tr } from "@/i18n/dictionaries";
+import { dateRangeL } from "@/i18n/format";
+
 import { CardGridSkeleton, Container, EmptyState, ButtonLink, Skeleton } from "@/components/ui";
 import { PropertyCard } from "@/components/site/cards";
 import { SearchBar } from "@/components/site/search-bar";
@@ -40,7 +45,8 @@ async function TopSearch() {
 }
 
 async function Results({ searchParams }: { searchParams: SearchParams }) {
-  const sp = await searchParams;
+  const [sp, { t, locale }] = await Promise.all([searchParams, getI18n()]);
+  const L = t.listing;
   const tipo = str(sp.tipo);
   const types = await getCategories("HOSPEDAGEM");
   const type = types.find((t) => t.slug === tipo)?.slug;
@@ -92,14 +98,14 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
       <div className="mt-8 flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-center lg:justify-between">
         <div className="scrollbar-none flex gap-2 overflow-x-auto">
           <Link href={withParam("tipo", undefined)} className={chip(!type)}>
-            Todas
+            {t.common.all}
           </Link>
-          {types.map((t) => {
-            const Icon = categoryIcon(t.icon);
+          {types.map((c) => {
+            const Icon = categoryIcon(c.icon);
             return (
-              <Link key={t.id} href={withParam("tipo", t.slug)} className={cn(chip(type === t.slug), "inline-flex items-center gap-2")}>
+              <Link key={c.id} href={withParam("tipo", c.slug)} className={cn(chip(type === c.slug), "inline-flex items-center gap-2")}>
                 <Icon className="h-4 w-4" strokeWidth={1.8} />
-                {t.plural || t.name}
+                {tr(t.categories, c.plural || c.name)}
               </Link>
             );
           })}
@@ -107,35 +113,35 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
         <div className="scrollbar-none flex gap-2 overflow-x-auto">
           {clubPlan && (
             <Link href={withParam("clube", clube ? undefined : "1")} className={chip(clube)}>
-              Casas do meu plano
+              {L.myPlan}
             </Link>
           )}
           <Link href={withParam("suite", suite ? undefined : "1")} className={chip(suite)}>
-            Com suíte
+            {L.withSuite}
           </Link>
           <Link href={withParam("pet", pet ? undefined : "1")} className={chip(pet)}>
-            Aceita pet
+            {L.pets}
           </Link>
           {[400, 600].map((v) => (
             <Link key={v} href={withParam("preco", maxPrice === v ? undefined : String(v))} className={chip(maxPrice === v)}>
-              Até R$ {v}/noite
+              {fmt(L.upToPrice, { v })}
             </Link>
           ))}
         </div>
       </div>
 
       <p className="mt-6 text-sm text-muted">
-        {plural(properties.length, "hospedagem", "hospedagens")}
-        {checkIn && checkOut && ` disponíveis de ${dateRange(checkIn, checkOut)}`}
-        {guests && ` para ${plural(guests, "pessoa", "pessoas")}`}
+        {pl(properties.length, t.common.properties_one, t.common.properties_other)}
+        {checkIn && checkOut && fmt(L.available, { range: dateRangeL(checkIn, checkOut, locale) })}
+        {guests && fmt(L.forPeople, { people: pl(guests, t.common.people_one, t.common.people_other) })}
       </p>
 
       <div className="mt-6">
         {properties.length === 0 ? (
           <EmptyState
-            title="Nenhuma hospedagem com esses filtros"
-            text="Tente outras datas, menos filtros ou um número menor de pessoas."
-            action={<ButtonLink href="/hospedagens" variant="outline">Limpar filtros</ButtonLink>}
+            title={L.emptyTitle}
+            text={L.emptyText}
+            action={<ButtonLink href="/hospedagens" variant="outline">{L.clearFilters}</ButtonLink>}
           />
         ) : (
           <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

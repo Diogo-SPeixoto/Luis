@@ -4,10 +4,13 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Grid3x3, X } from "lucide-react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/i18n/client";
+import { fmt } from "@/i18n/config";
 
 type Img = { url: string; caption: string | null };
 
 export function Gallery({ images, title }: { images: Img[]; title: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -52,14 +55,14 @@ export function Gallery({ images, title }: { images: Img[]; title: string }) {
           onClick={() => setOpen(true)}
           className="absolute bottom-4 right-4 flex items-center gap-2 rounded-lg border border-ink/80 bg-white px-3.5 py-2 text-sm font-semibold shadow-sm hover:bg-sand-100"
         >
-          <Grid3x3 className="h-4 w-4" /> Mostrar todas as fotos
+          <Grid3x3 className="h-4 w-4" /> {t.property.showPhotos}
         </button>
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-white" role="dialog" aria-modal="true" aria-label={`Fotos de ${title}`}>
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-white" role="dialog" aria-modal="true" aria-label={fmt(t.property.photosOf, { title })}>
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-4 py-3 sm:px-8">
-            <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-sand-100" aria-label="Fechar">
+            <button type="button" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-sand-100" aria-label={t.common.close}>
               <X className="h-5 w-5" />
             </button>
             <p className="text-sm font-semibold">{title}</p>

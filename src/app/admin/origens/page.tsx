@@ -42,7 +42,85 @@ export default function OriginsPage({ searchParams }: { searchParams: SearchPara
       <Suspense fallback={<Skeleton className="h-[600px]" />}>
         <Report searchParams={searchParams} />
       </Suspense>
+      <Suspense fallback={<Skeleton className="mt-10 h-72" />}>
+        <HomeSearches searchParams={searchParams} />
+      </Suspense>
     </>
+  );
+}
+
+/** Solicitações do simulador da página inicial: cidade de ORIGEM informada pelo cliente (não é o destino). */
+async function HomeSearches({ searchParams }: { searchParams: SearchParams }) {
+  await connection();
+  await requireUser(["ADMIN"], "/admin/origens");
+  const sp = await searchParams;
+  const period = PERIODS.find((p) => p.key === str(sp.periodo)) ?? PERIODS[2];
+  const since = period.days ? daysAgo(period.days) : undefined;
+  const where = since ? { createdAt: { gte: since } } : {};
+  const [recent, byCity, total] = await Promise.all([
+    db.quoteRequest.findMany({ where, orderBy: { createdAt: "desc" }, take: 50, include: { user: { select: { name: true, email: true } } } }),
+    db.quoteRequest.groupBy({ by: ["originCity", "originState"], where, _count: true, orderBy: { _count: { originCity: "desc" } }, take: 10 }),
+    db.quoteRequest.count({ where }),
+  ]);
+  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split("-").reverse().join("/") : "—");
+  return (
+    <section className="mt-10">
+      <h2 className="text-lg font-semibold">Buscas pelo simulador da página inicial</h2>
+      <p className="mt-1 text-sm text-muted">
+        {plural(total, "solicitação", "solicitações")} no período. A cidade de origem é a que o cliente informou em “De qual cidade você está saindo?”
+        (município do IBGE, com estado). Não há cálculo de transporte aqui.
+      </p>
+      {total === 0 ? (
+        <p className="mt-4 rounded-2xl border border-dashed border-line px-6 py-10 text-center text-sm text-muted">Nenhuma busca registrada no período.</p>
+      ) : (
+        <div className="mt-4 grid gap-6 xl:grid-cols-[320px_1fr]">
+          <Card className="p-5">
+            <h3 className="text-sm font-semibold">Cidades que mais buscam</h3>
+            <ul className="mt-3 space-y-2 text-sm">
+              {byCity.map((c) => (
+                <li key={`${c.originCity}-${c.originState}`} className="flex justify-between gap-3">
+                  <span>
+                    {c.originCity} - {c.originState}
+                  </span>
+                  <span className="font-semibold tabular-nums">{c._count}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+            <table className="w-full min-w-[680px] text-sm">
+              <thead className="border-b border-line bg-sand-50 text-left text-xs text-muted">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Quando</th>
+                  <th className="px-4 py-2 font-medium">Saindo de</th>
+                  <th className="px-4 py-2 font-medium">Destino</th>
+                  <th className="px-4 py-2 font-medium">Datas</th>
+                  <th className="px-4 py-2 font-medium">Pessoas</th>
+                  <th className="px-4 py-2 font-medium">Cliente</th>
+                  <th className="px-4 py-2 font-medium">Idioma</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {recent.map((q) => (
+                  <tr key={q.id}>
+                    <td className="whitespace-nowrap px-4 py-2 text-muted">{q.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
+                    <td className="px-4 py-2 font-medium">
+                      {q.originCity} - {q.originState}
+                      {q.originIbge && <span className="block text-xs font-normal text-muted">IBGE {q.originIbge}</span>}
+                    </td>
+                    <td className="px-4 py-2">{q.destinationSlug ?? "—"}</td>
+                    <td className="whitespace-nowrap px-4 py-2">{q.checkIn ? `${day(q.checkIn)} – ${day(q.checkOut)}` : "sem datas"}</td>
+                    <td className="px-4 py-2 tabular-nums">{q.guests}</td>
+                    <td className="px-4 py-2">{q.user ? q.user.name : <span className="text-muted">visitante</span>}</td>
+                    <td className="px-4 py-2 uppercase">{q.locale}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

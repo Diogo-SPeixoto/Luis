@@ -6,7 +6,11 @@ import { connection } from "next/server";
 import { CalendarDays, Car, Sparkles, Users } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { brl, dateRange, plural } from "@/lib/format";
+import { getI18n } from "@/i18n/server";
+import { fmt, pl } from "@/i18n/config";
+
+import { brlL, dateRangeL } from "@/i18n/format";
+import { brlCents } from "@/lib/community/calc";
 import { cancelBooking } from "@/actions/bookings";
 import { ButtonLink, Container, EmptyState, Skeleton } from "@/components/ui";
 import { BookingStatusBadge } from "@/components/status-badges";
@@ -17,7 +21,6 @@ export const metadata: Metadata = { title: "Minhas viagens" };
 export default function TripsPage() {
   return (
     <Container className="max-w-4xl pt-10">
-      <h1 className="text-3xl font-bold tracking-tight">Minhas viagens</h1>
       <Suspense fallback={<Skeleton className="mt-8 h-40" />}>
         <Trips />
       </Suspense>
@@ -28,6 +31,9 @@ export default function TripsPage() {
 async function Trips() {
   await connection();
   const user = await requireUser(undefined, "/minhas-viagens");
+  const { t, locale } = await getI18n();
+  const T = t.trips;
+  const title = <h1 className="text-3xl font-bold tracking-tight">{T.title}</h1>;
   const bookings = await db.booking.findMany({
     where: { guestId: user.id },
     include: {
@@ -39,13 +45,12 @@ async function Trips() {
 
   if (bookings.length === 0) {
     return (
-      <div className="mt-8">
-        <EmptyState
-          title="Nenhuma viagem por aqui ainda"
-          text="Que tal escolher o primeiro destino da família?"
-          action={<ButtonLink href="/hospedagens">Ver hospedagens</ButtonLink>}
-        />
-      </div>
+      <>
+        {title}
+        <div className="mt-8">
+          <EmptyState title={T.emptyTitle} text={T.emptyText} action={<ButtonLink href="/hospedagens">{T.seeProperties}</ButtonLink>} />
+        </div>
+      </>
     );
   }
 
@@ -54,10 +59,12 @@ async function Trips() {
   const past = bookings.filter((b) => b.checkOut < now);
 
   return (
+    <>
+    {title}
     <div className="mt-8 space-y-12">
       {[
-        { title: "Próximas", list: upcoming },
-        { title: "Viagens anteriores", list: past },
+        { title: T.upcoming, list: upcoming },
+        { title: T.past, list: past },
       ]
         .filter((g) => g.list.length > 0)
         .map((group) => (
@@ -81,35 +88,38 @@ async function Trips() {
                     </div>
                     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink/80">
                       <span className="flex items-center gap-1.5">
-                        <CalendarDays className="h-4 w-4" /> {dateRange(b.checkIn, b.checkOut)}
+                        <CalendarDays className="h-4 w-4" /> {dateRangeL(b.checkIn, b.checkOut, locale)}
                       </span>
                       <span className="flex items-center gap-1.5">
-                        <Users className="h-4 w-4" /> {plural(b.guests, "pessoa", "pessoas")}
+                        <Users className="h-4 w-4" /> {pl(b.guests, t.common.people_one, t.common.people_other)}
                       </span>
                       {b.originCity && (
                         <span className="flex items-center gap-1.5">
-                          <Car className="h-4 w-4" /> saindo de {b.originCity}
+                          <Car className="h-4 w-4" /> {fmt(T.leaving, { city: b.originState ? `${b.originCity} - ${b.originState}` : b.originCity })}
                           {b.distanceKm ? ` · ~${b.distanceKm} km` : ""}
                         </span>
                       )}
                     </div>
                     {b.clubNights > 0 && (
                       <p className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-forest-50 px-2.5 py-1 text-xs font-semibold text-forest-800">
-                        <Sparkles className="h-3.5 w-3.5" /> Escapada do Clube Natura · {plural(b.clubNights, "noite", "noites")} inclusas
+                        <Sparkles className="h-3.5 w-3.5" /> {fmt(T.clubEscape, { nights: pl(b.clubNights, t.common.nights_one, t.common.nights_other) })}
                       </p>
                     )}
                     {b.items.length > 0 && (
                       <p className="mt-2 text-sm text-muted">
-                        Experiências: {b.items.map((i) => i.kit?.title ?? i.experience?.title).filter(Boolean).join(", ")}
+                        {fmt(T.experiences, { list: b.items.map((i) => i.kit?.title ?? i.experience?.title).filter(Boolean).join(", ") })}
                       </p>
                     )}
                     <div className="mt-auto flex items-end justify-between gap-3 pt-4">
                       <p className="text-sm">
-                        Total <span className="font-semibold">{brl(b.totalPrice)}</span>
+                        {T.total} <span className="font-semibold">{brlL(b.totalPrice, locale)}</span>
+                        {b.walletCreditUsed + b.walletBonusUsed > 0 && (
+                          <span className="block text-xs text-clay-700">{fmt(T.wallet, { value: brlCents(b.walletCreditUsed + b.walletBonusUsed) })}</span>
+                        )}
                       </p>
                       {b.checkIn > now && ["PENDENTE", "CONFIRMADA"].includes(b.status) && (
-                        <ActionButton action={cancelBooking.bind(null, b.id)} variant="danger" confirm="Cancelar este pedido de reserva?">
-                          Cancelar
+                        <ActionButton action={cancelBooking.bind(null, b.id)} variant="danger" confirm={T.cancelConfirm}>
+                          {T.cancel}
                         </ActionButton>
                       )}
                     </div>
@@ -120,5 +130,6 @@ async function Trips() {
           </section>
         ))}
     </div>
+    </>
   );
 }
