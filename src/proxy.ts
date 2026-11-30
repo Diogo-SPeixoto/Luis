@@ -10,6 +10,7 @@ const RULES: Array<{ prefix: string; roles: Role[] }> = [
   { prefix: "/minhas-viagens", roles: ["GUEST", "OWNER", "ADMIN"] },
   { prefix: "/favoritos", roles: ["GUEST", "OWNER", "ADMIN"] },
   { prefix: "/minha-assinatura", roles: ["GUEST", "OWNER", "ADMIN"] },
+  { prefix: "/minha-comunidade", roles: ["GUEST", "OWNER", "ADMIN"] },
 ];
 
 export async function proxy(request: NextRequest) {
@@ -30,5 +31,12 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/proprietario/:path*", "/minhas-viagens/:path*", "/favoritos/:path*", "/minha-assinatura/:path*"],
+  matcher: [
+    "/admin/:path*",
+    "/proprietario/:path*",
+    "/minhas-viagens/:path*",
+    "/favoritos/:path*",
+    "/minha-assinatura/:path*",
+    "/minha-comunidade/:path*",
+  ],
 };

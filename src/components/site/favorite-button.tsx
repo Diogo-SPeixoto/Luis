@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { toggleFavorite } from "@/actions/engagement";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/i18n/client";
 
 export function FavoriteButton({
   propertyId,
@@ -15,6 +16,7 @@ export function FavoriteButton({
   initial: boolean;
   variant?: "overlay" | "inline";
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [favorited, setOptimistic] = useOptimistic(initial);
@@ -38,7 +40,7 @@ export function FavoriteButton({
         className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium underline-offset-4 hover:bg-sand-100 hover:underline"
       >
         <Heart className={cn("h-4 w-4", favorited && "fill-clay-500 text-clay-500")} />
-        {favorited ? "Salvo" : "Salvar"}
+        {favorited ? t.cards.saved : t.cards.saveShort}
       </button>
     );
   }
@@ -47,7 +49,7 @@ export function FavoriteButton({
     <button
       type="button"
       onClick={onClick}
-      aria-label={favorited ? "Remover dos favoritos" : "Salvar nos favoritos"}
+      aria-label={favorited ? t.cards.remove : t.cards.save}
       className="absolute right-3 top-3 z-10 rounded-full p-1.5 transition-transform active:scale-90"
     >
       <Heart

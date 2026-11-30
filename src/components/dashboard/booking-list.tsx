@@ -5,7 +5,10 @@ import { respondToBooking } from "@/actions/bookings";
 import { brl, dateRange, fullDate, nightsBetween, plural } from "@/lib/format";
 import { ActionButton } from "@/components/action-button";
 import { BookingStatusBadge } from "@/components/status-badges";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, Input } from "@/components/ui";
+import { refundAction, validatePaymentAction } from "@/actions/community-admin";
+import { InlineForm } from "@/components/admin/community-forms";
+import { brlCents } from "@/lib/community/calc";
 
 export type BookingRow = {
   id: string;
@@ -21,12 +24,28 @@ export type BookingRow = {
   originCity?: string | null;
   originState?: string | null;
   distanceKm?: number | null;
+  paymentStatus?: string;
+  refundedAmount?: number;
+  walletCreditUsed?: number;
+  walletBonusUsed?: number;
+  commission?: { amount: number; status: string; member: { code: string; user: { name: string } } } | null;
   guest: { name: string; email: string; avatarUrl: string | null };
   property: { title: string; slug: string };
   items: { kit: { title: string } | null; experience: { title: string } | null }[];
 };
 
-export function BookingList({ bookings, showProperty = true, empty = "Nenhum pedido por aqui." }: { bookings: BookingRow[]; showProperty?: boolean; empty?: string }) {
+export function BookingList({
+  bookings,
+  showProperty = true,
+  empty = "Nenhum pedido por aqui.",
+  adminTools = false,
+}: {
+  bookings: BookingRow[];
+  showProperty?: boolean;
+  empty?: string;
+  /** Administração: validar pagamento, registrar reembolso e ver indicação/carteira. */
+  adminTools?: boolean;
+}) {
   if (bookings.length === 0) return <EmptyState title={empty} />;
   return (
     <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
@@ -68,6 +87,7 @@ export function BookingList({ bookings, showProperty = true, empty = "Nenhum ped
                 </p>
               )}
               <p className="mt-1 text-xs text-muted">Pedido em {fullDate(b.createdAt)}</p>
+              {adminTools && <AdminTools b={b} />}
             </div>
           </div>
           <div className="flex items-center justify-between gap-4 lg:w-72 lg:justify-end">
@@ -107,3 +127,47 @@ export const bookingRowInclude = {
   property: { select: { title: true, slug: true } },
   items: { include: { kit: { select: { title: true } }, experience: { select: { title: true } } } },
 } as const;
+
+export const adminBookingRowInclude = {
+  ...bookingRowInclude,
+  commission: { select: { amount: true, status: true, member: { select: { code: true, user: { select: { name: true } } } } } },
+} as const;
+
+/** Pagamento, reembolso e Comunidade (só no painel da administração). */
+function AdminTools({ b }: { b: BookingRow }) {
+  const wallet = (b.walletCreditUsed ?? 0) + (b.walletBonusUsed ?? 0);
+  const done = b.status === "CONFIRMADA" && new Date(b.checkOut) <= new Date();
+  return (
+    <div className="mt-3 space-y-2 rounded-lg border border-line bg-sand-50 px-3 py-2.5 text-xs">
+      <p className="flex flex-wrap gap-x-3 gap-y-1 text-ink/80">
+        <span>
+          Pagamento: <strong>{b.paymentStatus === "VALIDADO" ? "validado" : "pendente"}</strong>
+        </span>
+        {b.refundedAmount ? <span>Reembolsado: {brl(b.refundedAmount)}</span> : null}
+        {wallet > 0 && (
+          <span>
+            Carteira Nature: {brlCents(wallet)} ({brlCents(b.walletCreditUsed ?? 0)} créditos + {brlCents(b.walletBonusUsed ?? 0)} bônus)
+          </span>
+        )}
+        {b.commission && (
+          <span>
+            Indicação: {b.commission.member.user.name} ({b.commission.member.code}) · comissão {brlCents(b.commission.amount)} · {b.commission.status}
+          </span>
+        )}
+        {done && <span className="font-semibold text-forest-700">Estadia concluída</span>}
+      </p>
+      {b.status === "CONFIRMADA" && (
+        <div className="flex flex-wrap items-end gap-3">
+          {b.paymentStatus !== "VALIDADO" && (
+            <ActionButton action={validatePaymentAction.bind(null, b.id)} variant="primary" confirm="Confirmar que o pagamento desta reserva foi recebido?">
+              Validar pagamento
+            </ActionButton>
+          )}
+          <InlineForm action={refundAction.bind(null, b.id)} submit="Registrar reembolso" okText="Reembolso registrado." confirm="Registrar este reembolso? Comissão e carteira serão recalculadas proporcionalmente.">
+            <Input name="refunded" inputMode="decimal" placeholder="Total reembolsado (R$)" defaultValue={b.refundedAmount || ""} className="h-9 w-44" />
+          </InlineForm>
+        </div>
+      )}
+    </div>
+  );
+}

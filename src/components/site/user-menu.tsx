@@ -6,10 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { Menu, CircleUserRound } from "lucide-react";
 import { logout } from "@/actions/auth";
 import type { Role } from "@/lib/constants";
+import { useI18n } from "@/i18n/client";
 
 type MenuUser = { name: string; role: Role; avatarUrl: string | null } | null;
 
 export function UserMenu({ user }: { user: MenuUser }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -23,15 +25,16 @@ export function UserMenu({ user }: { user: MenuUser }) {
 
   const links: { href: string; label: string }[] = user
     ? [
-        ...(user.role === "ADMIN" ? [{ href: "/admin", label: "Painel da administração" }] : []),
-        ...(user.role === "OWNER" ? [{ href: "/proprietario", label: "Painel do proprietário" }] : []),
-        { href: "/minhas-viagens", label: "Minhas viagens" },
-        { href: "/favoritos", label: "Favoritos" },
-        { href: "/minha-assinatura", label: "Clube Natura" },
+        ...(user.role === "ADMIN" ? [{ href: "/admin", label: t.nav.adminPanel }] : []),
+        ...(user.role === "OWNER" ? [{ href: "/proprietario", label: t.nav.ownerPanel }] : []),
+        { href: "/minhas-viagens", label: t.nav.trips },
+        { href: "/favoritos", label: t.nav.favorites },
+        { href: "/minha-assinatura", label: t.nav.clubMine },
+        { href: "/minha-comunidade", label: t.nav.communityMine },
       ]
     : [
-        { href: "/entrar", label: "Entrar" },
-        { href: "/cadastro", label: "Criar conta" },
+        { href: "/entrar", label: t.nav.login },
+        { href: "/cadastro", label: t.nav.signup },
       ];
 
   return (
@@ -40,7 +43,7 @@ export function UserMenu({ user }: { user: MenuUser }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label="Abrir menu"
+        aria-label={t.nav.menu}
         className="flex items-center gap-3 rounded-full border border-line py-1.5 pl-3.5 pr-1.5 transition-shadow hover:shadow-md"
       >
         <Menu className="h-4 w-4" />
@@ -75,7 +78,7 @@ export function UserMenu({ user }: { user: MenuUser }) {
           {user && (
             <form action={logout} className="border-t border-line pt-1 mt-1">
               <button type="submit" className="block w-full px-4 py-2.5 text-left text-sm text-muted hover:bg-sand-100">
-                Sair
+                {t.nav.logout}
               </button>
             </form>
           )}

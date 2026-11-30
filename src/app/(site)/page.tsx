@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, Camera, Car, Compass, HeartHandshake, Leaf, MapPinned, PackageOpen, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, Car, Compass, HeartHandshake, Leaf, MapPinned, PackageOpen, Sparkles, Users } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { getCurrentUser } from "@/lib/auth";
 import { getCategories, getCities, getCityBySlug, getExperiences, getFavoriteIds, getKits, getPublishedProperties } from "@/lib/queries";
@@ -12,6 +12,11 @@ import { ButtonLink, CardGridSkeleton, Container, SectionTitle, Skeleton } from 
 import { SearchBar } from "@/components/site/search-bar";
 import { HeroCarousel } from "@/components/site/hero-carousel";
 import { ExperienceCard, KitCard, PropertyCard } from "@/components/site/cards";
+import { getI18n } from "@/i18n/server";
+import { fmt } from "@/i18n/config";
+import { tr, type Dictionary } from "@/i18n/dictionaries";
+import { getOriginText } from "@/lib/origin";
+import { municipioByLabel } from "@/lib/municipios";
 
 const CITY = "sao-goncalo-do-rio-preto";
 const PILLAR_ICONS = { viagem: Car, conexao: HeartHandshake, sustentabilidade: Leaf } as const;
@@ -41,25 +46,29 @@ function HomeSkeleton() {
 }
 
 async function Home() {
-  const [texts, heroBanners, stripBanners, types] = await Promise.all([
+  const [savedTexts, heroBanners, stripBanners, types, { t, locale }] = await Promise.all([
     getHomeTexts(),
     getBanners("HERO"),
     getBanners("FAIXA"),
     getCategories("HOSPEDAGEM"),
+    getI18n(),
   ]);
+  // Em português valem os textos editados no admin; em inglês, a tradução padrão (fotos continuam as do admin)
+  const texts = (locale === "en" ? { ...savedTexts, ...t.home.texts } : savedTexts) as HomeTexts;
   const shortcuts = [
-    ...types.map((t) => ({ href: `/hospedagens?tipo=${t.slug}`, label: t.plural || t.name, icon: categoryIcon(t.icon) })),
-    { href: "/experiencias", label: "Experiências", icon: Compass },
-    { href: "/kits", label: "Kits completos", icon: PackageOpen },
-    { href: "/clube", label: "Clube Natura", icon: Sparkles },
+    ...types.map((c) => ({ href: `/hospedagens?tipo=${c.slug}`, label: tr(t.categories, c.plural || c.name), icon: categoryIcon(c.icon) })),
+    { href: "/experiencias", label: t.home.shortcutsExperiences, icon: Compass },
+    { href: "/kits", label: t.home.shortcutsKits, icon: PackageOpen },
+    { href: "/clube", label: t.home.shortcutsClub, icon: Sparkles },
+    { href: "/comunidade", label: t.home.shortcutsCommunity, icon: Users },
   ];
   const slides = heroBanners.length
     ? heroBanners
     : [
         {
           id: "padrao",
-          eyebrow: "Começando por São Gonçalo do Rio Preto, MG",
-          title: "Viagens que aproximam a família",
+          eyebrow: t.home.heroEyebrow,
+          title: t.home.heroTitle,
           subtitle: null,
           imageUrl: "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=2400&q=80",
           ctaLabel: null,
@@ -96,7 +105,7 @@ async function Home() {
       {/* Hospedagens */}
       <section className="mt-14">
         <Container>
-          <SectionTitle title={texts["properties.title"]} subtitle={texts["properties.subtitle"]} action={<SeeAll href="/hospedagens" />} />
+          <SectionTitle title={texts["properties.title"]} subtitle={texts["properties.subtitle"]} action={<SeeAll href="/hospedagens" label={t.common.seeAll} />} />
           <Suspense fallback={<CardGridSkeleton count={4} />}>
             <FeaturedProperties />
           </Suspense>
@@ -142,8 +151,8 @@ async function Home() {
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-forest-50">
                     <Icon className="h-5 w-5 text-forest-700" strokeWidth={1.8} />
                   </span>
-                  <h3 className="mt-5 text-lg font-semibold">{p.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{p.text}</p>
+                  <h3 className="mt-5 text-lg font-semibold">{t.pillars[p.key].title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">{t.pillars[p.key].text}</p>
                 </div>
               );
             })}
@@ -154,7 +163,7 @@ async function Home() {
       {/* Experiências */}
       <section className="mt-20">
         <Container>
-          <SectionTitle title={texts["experiences.title"]} subtitle={texts["experiences.subtitle"]} action={<SeeAll href="/experiencias" />} />
+          <SectionTitle title={texts["experiences.title"]} subtitle={texts["experiences.subtitle"]} action={<SeeAll href="/experiencias" label={t.common.seeAll} />} />
           <Suspense fallback={<CardGridSkeleton count={4} />}>
             <ExperiencesRow />
           </Suspense>
@@ -164,7 +173,7 @@ async function Home() {
       {/* Kits */}
       <section className="mt-20">
         <Container>
-          <SectionTitle title={texts["kits.title"]} subtitle={texts["kits.subtitle"]} action={<SeeAll href="/kits" />} />
+          <SectionTitle title={texts["kits.title"]} subtitle={texts["kits.subtitle"]} action={<SeeAll href="/kits" label={t.common.seeAll} />} />
           <Suspense fallback={<Skeleton className="h-72 rounded-2xl" />}>
             <KitsRow />
           </Suspense>
@@ -176,36 +185,48 @@ async function Home() {
         <Container>
           <div className="grid overflow-hidden rounded-[28px] bg-forest-800 text-white lg:grid-cols-2">
             <div className="relative min-h-72">
-              <Image src={texts["road.image"]} alt="Família viajando de carro por uma estrada" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
+              <Image src={texts["road.image"]} alt={t.home.roadImageAlt} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
             </div>
             <div className="p-8 sm:p-12">
               <p className="text-sm font-semibold uppercase tracking-wider text-clay-400">{texts["road.eyebrow"]}</p>
               <h2 className="mt-2 text-3xl font-bold tracking-tight">{texts["road.title"]}</h2>
               <p className="mt-3 text-white/75">{texts["road.text"]}</p>
               <Suspense fallback={<Skeleton className="mt-8 h-48 bg-white/10" />}>
-                <RoadTrips />
+                <RoadTrips t={t} />
               </Suspense>
             </div>
           </div>
         </Container>
       </section>
 
-      <Curation texts={texts} />
+      {/* Comunidade */}
+      <section className="mt-24">
+        <Container>
+          <div className="flex flex-col gap-6 rounded-[28px] bg-clay-50 p-8 ring-1 ring-clay-100 sm:p-12 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-2xl">
+              <p className="text-sm font-semibold uppercase tracking-wider text-clay-600">{t.home.communityEyebrow}</p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t.home.communityTitle}</h2>
+              <p className="mt-3 text-ink/75">{t.home.communityText}</p>
+            </div>
+            <ButtonLink href="/comunidade" variant="accent" size="lg" className="shrink-0 self-start md:self-center">
+              {t.home.communityCta}
+            </ButtonLink>
+          </div>
+        </Container>
+      </section>
+
+      <Curation texts={texts} t={t} />
     </>
   );
 }
 
-function Curation({ texts }: { texts: HomeTexts }) {
+function Curation({ texts, t }: { texts: HomeTexts; t: Dictionary }) {
   return (
     <section className="mt-24">
       <Container>
         <SectionTitle title={texts["curation.title"]} subtitle={texts["curation.subtitle"]} />
         <div className="grid gap-5 md:grid-cols-3">
-          {[
-            { icon: MapPinned, title: "Visita presencial", text: "Conhecemos o lugar, os anfitriões e a história por trás de cada casa." },
-            { icon: Camera, title: "Fotos e vídeos", text: "Produzimos conteúdo próprio, mostrado aqui e nas nossas redes sociais." },
-            { icon: Sparkles, title: "Selo sustentável", text: "Verificamos práticas como energia solar, compostagem e trabalho local." },
-          ].map(({ icon: Icon, title, text }, i) => (
+          {t.home.curationSteps.map((step, i) => ({ ...step, icon: [MapPinned, Camera, Sparkles][i] ?? Sparkles })).map(({ icon: Icon, title, text }, i) => (
             <div key={title} className="flex gap-4 rounded-2xl border border-line p-6">
               <span className="text-3xl font-bold text-forest-200">{i + 1}</span>
               <div>
@@ -222,17 +243,24 @@ function Curation({ texts }: { texts: HomeTexts }) {
   );
 }
 
-function SeeAll({ href }: { href: string }) {
+function SeeAll({ href, label }: { href: string; label: string }) {
   return (
     <Link href={href} className="hidden shrink-0 items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline sm:flex">
-      Ver tudo <ArrowRight className="h-4 w-4" />
+      {label} <ArrowRight className="h-4 w-4" />
     </Link>
   );
 }
 
 async function HeroSearch() {
-  const cities = await getCities();
-  return <SearchBar cities={cities.map((c) => ({ slug: c.slug, name: `${c.name}, ${c.state}` }))} />;
+  const user = await getCurrentUser();
+  const [cities, originText] = await Promise.all([getCities(), getOriginText(user)]);
+  return (
+    <SearchBar
+      withOrigin
+      initialOrigin={municipioByLabel(originText)}
+      cities={cities.map((c) => ({ slug: c.slug, name: `${c.name}, ${c.state}` }))}
+    />
+  );
 }
 
 async function FeaturedProperties() {
@@ -271,26 +299,26 @@ async function KitsRow() {
 
 type RoadTrip = { from: string; km: number; hours: string; tip: string };
 
-async function RoadTrips() {
+async function RoadTrips({ t }: { t: Dictionary }) {
   const city = await getCityBySlug(CITY);
   const trips = parseJsonObject<RoadTrip[]>(city?.roadTrips, []);
   return (
     <>
       <ul className="mt-8 divide-y divide-white/10">
-        {trips.map((t) => (
-          <li key={t.from} className="py-4">
+        {trips.map((trip) => (
+          <li key={trip.from} className="py-4">
             <div className="flex items-baseline justify-between gap-4">
-              <span className="font-semibold">Saindo de {t.from}</span>
+              <span className="font-semibold">{fmt(t.home.leavingFrom, { city: trip.from })}</span>
               <span className="shrink-0 text-sm text-white/70">
-                {t.km} km · {t.hours}
+                {trip.km} km · {trip.hours}
               </span>
             </div>
-            <p className="mt-1 text-sm text-white/70">{t.tip}</p>
+            <p className="mt-1 text-sm text-white/70">{trip.tip}</p>
           </li>
         ))}
       </ul>
       <ButtonLink href={`/destinos/${CITY}`} variant="accent" className="mt-6">
-        Conhecer o destino
+        {t.home.knowDestination}
       </ButtonLink>
     </>
   );

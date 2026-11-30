@@ -43,7 +43,10 @@ export function planCoversProperty(plan: Pick<PlanRules, "maxNightlyPrice">, pri
   return plan.maxNightlyPrice === 0 || pricePerNight <= plan.maxNightlyPrice;
 }
 
-export type Eligibility = { ok: true; credit: CreditWindow; coveredNights: number } | { ok: false; reason: string };
+export type IneligibleCode = "NO_ESCAPES" | "PRICE" | "GUESTS" | "DATES" | "WEEKDAY" | "PASSPORT" | "NO_CREDIT";
+export type Eligibility =
+  | { ok: true; credit: CreditWindow; coveredNights: number }
+  | { ok: false; reason: string; code: IneligibleCode; vars?: Record<string, string | number> };
 
 export function creditEligibility(input: {
   plan: PlanRules;
@@ -56,19 +59,19 @@ export function creditEligibility(input: {
   eligiblePropertyIds: string[]; // casas publicadas que o plano cobre
 }): Eligibility {
   const { plan, property, checkIn, nights, guests } = input;
-  if (plan.creditsPerYear === 0) return { ok: false, reason: "Seu plano dá descontos, mas não inclui escapadas." };
+  if (plan.creditsPerYear === 0) return { ok: false, code: "NO_ESCAPES", reason: "Seu plano dá descontos, mas não inclui escapadas." };
   if (!planCoversProperty(plan, property.pricePerNight)) {
-    return { ok: false, reason: `O plano ${plan.name} cobre casas com diária até R$ ${plan.maxNightlyPrice}.` };
+    return { ok: false, code: "PRICE", vars: { plan: plan.name, max: plan.maxNightlyPrice }, reason: `O plano ${plan.name} cobre casas com diária até R$ ${plan.maxNightlyPrice}.` };
   }
-  if (guests > plan.maxGuests) return { ok: false, reason: `O plano ${plan.name} cobre até ${plan.maxGuests} pessoas por escapada.` };
-  if (nights < 1) return { ok: false, reason: "Escolha as datas." };
+  if (guests > plan.maxGuests) return { ok: false, code: "GUESTS", vars: { plan: plan.name, n: plan.maxGuests }, reason: `O plano ${plan.name} cobre até ${plan.maxGuests} pessoas por escapada.` };
+  if (nights < 1) return { ok: false, code: "DATES", reason: "Escolha as datas." };
 
   const covered = Math.min(nights, plan.nightsPerCredit);
   if (!plan.weekendsIncluded) {
     for (let i = 0; i < covered; i++) {
       const wd = weekday(addDaysIso(checkIn, i));
       if (wd === 5 || wd === 6) {
-        return { ok: false, reason: "Seu plano cobre noites de domingo a quinta. Escolha uma chegada entre domingo e quarta." };
+        return { ok: false, code: "WEEKDAY", reason: "Seu plano cobre noites de domingo a quinta. Escolha uma chegada entre domingo e quarta." };
       }
     }
   }
@@ -77,13 +80,15 @@ export function creditEligibility(input: {
   if (input.visitedPropertyIds.includes(property.id) && unvisited.length > 0) {
     return {
       ok: false,
+      code: "PASSPORT",
+      vars: { n: unvisited.length },
       reason: `Você já carimbou esta casa no seu passaporte. Ainda faltam ${unvisited.length} casas para conhecer antes de repetir.`,
     };
   }
 
   const credit = [...input.credits].sort((a, b) => a.to.localeCompare(b.to)).find((c) => c.from <= checkIn && checkIn < c.to);
   if (!credit) {
-    return { ok: false, reason: "Nenhum crédito livre para essa data. Cada crédito vale para chegadas dentro do seu mês." };
+    return { ok: false, code: "NO_CREDIT", reason: "Nenhum crédito livre para essa data. Cada crédito vale para chegadas dentro do seu mês." };
   }
   return { ok: true, credit, coveredNights: covered };
 }

@@ -10,24 +10,34 @@ import { clubContext } from "@/lib/club-server";
 import { computeQuote, creditEligibility, isoDay } from "@/lib/club";
 import { estimateTrip, findOriginCity } from "@/lib/geo";
 import { saveOrigin } from "./engagement";
+import { cookies } from "next/headers";
+import { applyWalletToBooking, attributeBooking, closeBookingForCommunity } from "@/lib/community/service";
+import { REF_COOKIE } from "@/lib/community/constants";
+import { getLocale } from "@/i18n/server";
+import { dictionaries } from "@/i18n/dictionaries";
+import { fmt } from "@/i18n/config";
 
-export type BookingState = { error?: string; needsLogin?: boolean; bookingId?: string; club?: boolean } | undefined;
+export type BookingState =
+  | { error?: string; needsLogin?: boolean; bookingId?: string; club?: boolean; walletUsed?: number; referred?: boolean }
+  | undefined;
 
 const schema = z.object({
   propertyId: z.string().min(1),
   checkIn: z.coerce.date(),
   checkOut: z.coerce.date(),
   guests: z.coerce.number().int().min(1),
-  origin: z.string().trim().min(2, "Conte de qual cidade vocês vão sair.").max(80),
+  origin: z.string().trim().min(2, "origin").max(80),
   message: z.string().trim().max(1000).optional(),
   experienceIds: z.array(z.string()).default([]),
   kitIds: z.array(z.string()).default([]),
   useCredit: z.boolean(),
+  walletUse: z.coerce.number().min(0).max(1_000_000).default(0), // reais de Créditos/Bônus Nature
 });
 
 export async function createBooking(_prev: BookingState, formData: FormData): Promise<BookingState> {
   const user = await getCurrentUser();
-  if (!user) return { needsLogin: true, error: "Entre na sua conta para enviar o pedido." };
+  const E = dictionaries[await getLocale()].booking.errors;
+  if (!user) return { needsLogin: true, error: E.login };
 
   const parsed = schema.safeParse({
     propertyId: formData.get("propertyId"),
@@ -39,22 +49,23 @@ export async function createBooking(_prev: BookingState, formData: FormData): Pr
     experienceIds: formData.getAll("experienceIds"),
     kitIds: formData.getAll("kitIds"),
     useCredit: formData.get("useCredit") === "1",
+    walletUse: formData.get("walletUse") || 0,
   });
   if (!parsed.success) {
     const originIssue = parsed.error.issues.find((i) => i.path[0] === "origin");
-    return { error: originIssue?.message ?? "Escolha as datas e o número de hóspedes." };
+    return { error: originIssue ? E.origin : E.dates };
   }
   const data = parsed.data;
 
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const nights = nightsBetween(data.checkIn, data.checkOut);
-  if (data.checkIn < today) return { error: "A data de chegada já passou." };
-  if (nights < 1) return { error: "A saída precisa ser depois da chegada." };
+  if (data.checkIn < today) return { error: E.past };
+  if (nights < 1) return { error: E.order };
 
   const property = await db.property.findUnique({ where: { id: data.propertyId }, include: { city: true } });
-  if (!property || property.status !== "PUBLICADO") return { error: "Hospedagem indisponível." };
-  if (data.guests > property.maxGuests) return { error: `Esta hospedagem recebe até ${property.maxGuests} pessoas.` };
+  if (!property || property.status !== "PUBLICADO") return { error: E.unavailable };
+  if (data.guests > property.maxGuests) return { error: fmt(E.maxGuests, { n: property.maxGuests }) };
 
   const conflict = await db.booking.findFirst({
     where: {
@@ -64,7 +75,7 @@ export async function createBooking(_prev: BookingState, formData: FormData): Pr
       checkOut: { gt: data.checkIn },
     },
   });
-  if (conflict) return { error: "Essas datas já estão reservadas. Tente outras." };
+  if (conflict) return { error: E.taken };
 
   // Preços sempre calculados no servidor
   const experiences = data.experienceIds.length
@@ -78,7 +89,7 @@ export async function createBooking(_prev: BookingState, formData: FormData): Pr
   let clubNights = 0;
   if (data.useCredit) {
     const club = await clubContext(subscription);
-    if (!club) return { error: "Você não tem uma assinatura ativa do clube." };
+    if (!club) return { error: E.noClub };
     const check = creditEligibility({
       plan: club.rules,
       property,
@@ -123,6 +134,10 @@ export async function createBooking(_prev: BookingState, formData: FormData): Pr
         ? { lat: property.city.latitude, lng: property.city.longitude }
         : null;
 
+  const refClickId = (await cookies()).get(REF_COOKIE)?.value ?? null;
+  const walletRequestCents = Math.round(data.walletUse * 100);
+  if (walletRequestCents > 0 && !property.walletEligible) return { error: E.walletNotAccepted };
+
   const booking = await db.$transaction(async (tx) => {
     const created = await tx.booking.create({
       data: {
@@ -146,15 +161,32 @@ export async function createBooking(_prev: BookingState, formData: FormData): Pr
       const updated = await tx.clubCredit.updateMany({ where: { id: creditId, bookingId: null }, data: { bookingId: created.id } });
       if (updated.count === 0) throw new Error("CREDIT_TAKEN");
     }
-    return created;
+    // Comunidade: Créditos/Bônus Nature (bônus que vencem antes primeiro) e comissão de quem indicou
+    const wallet =
+      walletRequestCents > 0
+        ? await applyWalletToBooking(tx, { userId: user.id, bookingId: created.id, requestCents: walletRequestCents, maxCents: quote.total * 100 })
+        : { total: 0 };
+    const extras = quote.experiences + quote.kits - quote.extrasDiscount;
+    await tx.booking.update({ where: { id: created.id }, data: { eligibleAmount: quote.lodging - quote.lodgingDiscount } });
+    const attribution = await attributeBooking(tx, {
+      bookingId: created.id,
+      guestUserId: user.id,
+      propertyId: property.id,
+      referralEligible: property.referralEligible,
+      cookieClickId: refClickId,
+      quote: { lodging: quote.lodging, lodgingDiscount: quote.lodgingDiscount, cleaning: quote.cleaning, extras, total: quote.total },
+      walletUsedCents: wallet.total,
+    });
+    return { ...created, walletUsed: wallet.total, referred: !!attribution.commission };
   }).catch((e: Error) => {
-    if (e.message === "CREDIT_TAKEN") return null;
+    if (e.message === "CREDIT_TAKEN" || e.message === "WALLET_CHANGED") return e.message;
     throw e;
   });
-  if (!booking) return { error: "Esse crédito acabou de ser usado em outro pedido. Atualize a página." };
+  if (booking === "CREDIT_TAKEN") return { error: E.creditTaken };
+  if (booking === "WALLET_CHANGED") return { error: E.walletChanged };
 
   await saveOrigin(data.origin);
-  return { bookingId: booking.id, club: !!creditId };
+  return { bookingId: booking.id, club: !!creditId, walletUsed: booking.walletUsed, referred: booking.referred };
 }
 
 /** Libera o crédito do clube quando a reserva não vai acontecer. */
@@ -183,7 +215,10 @@ export async function respondToBooking(bookingId: string, decision: "CONFIRMADA"
     if (conflict) throw new Error("Já existe uma reserva confirmada nessas datas");
   }
   await db.booking.update({ where: { id: booking.id }, data: { status: decision } });
-  if (decision === "RECUSADA") await releaseCredit(booking.id);
+  if (decision === "RECUSADA") {
+    await releaseCredit(booking.id);
+    await closeBookingForCommunity(booking.id, "Reserva recusada", user.id);
+  }
   refresh();
 }
 
@@ -195,5 +230,6 @@ export async function cancelBooking(bookingId: string) {
   if (!["PENDENTE", "CONFIRMADA"].includes(booking.status)) return;
   await db.booking.update({ where: { id: booking.id }, data: { status: "CANCELADA" } });
   await releaseCredit(booking.id);
+  await closeBookingForCommunity(booking.id, "Reserva cancelada pelo hóspede", user.id);
   refresh();
 }
