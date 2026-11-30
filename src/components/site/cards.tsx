@@ -1,13 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Clock, Leaf, Star, Users } from "lucide-react";
-import { brl, parseJsonArray, plural } from "@/lib/format";
-import { DIFFICULTY_LABEL, type Difficulty } from "@/lib/constants";
+import { parseJsonArray } from "@/lib/format";
+import { getI18n } from "@/i18n/server";
+import { fmt, pl } from "@/i18n/config";
+import { tr } from "@/i18n/dictionaries";
+import { brlL, decimalL } from "@/i18n/format";
 import { ratingOf, type KitData, type PropertyCardData } from "@/lib/queries";
 import { ImageCarousel } from "./image-carousel";
 import { FavoriteButton } from "./favorite-button";
 
-export function PropertyCard({
+export async function PropertyCard({
   property,
   favorited = false,
   priority,
@@ -18,6 +21,7 @@ export function PropertyCard({
   priority?: boolean;
   query?: string;
 }) {
+  const { t, locale } = await getI18n();
   const rating = ratingOf(property.reviews);
   const sustainable = parseJsonArray(property.sustainability).length >= 3;
   return (
@@ -27,7 +31,7 @@ export function PropertyCard({
         <FavoriteButton propertyId={property.id} initial={favorited} />
         {sustainable && (
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-forest-700 shadow-sm">
-            <Leaf className="h-3.5 w-3.5" /> Selo sustentável
+            <Leaf className="h-3.5 w-3.5" /> {t.cards.sustainable}
           </span>
         )}
       </div>
@@ -36,18 +40,18 @@ export function PropertyCard({
           <h3 className="font-semibold leading-snug text-ink">{property.title}</h3>
           {rating && (
             <span className="flex shrink-0 items-center gap-1 text-sm">
-              <Star className="h-3.5 w-3.5 fill-ink" /> {rating.toFixed(2).replace(".", ",")}
+              <Star className="h-3.5 w-3.5 fill-ink" /> {decimalL(rating, locale)}
             </span>
           )}
         </div>
         <p className="text-sm text-muted">
-          {property.type.name} · {property.city.name}
+          {tr(t.categories, property.type.name)} · {property.city.name}
         </p>
         <p className="text-sm text-muted">
-          {plural(property.maxGuests, "hóspede", "hóspedes")} · {plural(property.bedrooms, "quarto", "quartos")}
+          {pl(property.maxGuests, t.common.guests_one, t.common.guests_other)} · {pl(property.bedrooms, t.common.bedrooms_one, t.common.bedrooms_other)}
         </p>
         <p className="pt-1 text-sm">
-          <span className="font-semibold">{brl(property.pricePerNight)}</span> <span className="text-muted">noite</span>
+          <span className="font-semibold">{brlL(property.pricePerNight, locale)}</span> <span className="text-muted">{t.common.night}</span>
         </p>
       </div>
     </Link>
@@ -65,7 +69,8 @@ type ExperienceCardData = {
   difficulty: string;
 };
 
-export function ExperienceCard({ experience }: { experience: ExperienceCardData }) {
+export async function ExperienceCard({ experience }: { experience: ExperienceCardData }) {
+  const { t, locale } = await getI18n();
   return (
     <Link href={`/experiencias/${experience.slug}`} className="group block">
       <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-sand-100">
@@ -78,7 +83,7 @@ export function ExperienceCard({ experience }: { experience: ExperienceCardData 
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-ink">
-          {experience.category.name}
+          {tr(t.categories, experience.category.name)}
         </span>
         <div className="absolute inset-x-0 bottom-0 p-4 text-white">
           <h3 className="text-lg font-semibold leading-tight">{experience.title}</h3>
@@ -87,19 +92,20 @@ export function ExperienceCard({ experience }: { experience: ExperienceCardData 
       </div>
       <div className="mt-3 flex items-center justify-between text-sm">
         <span className="flex items-center gap-1.5 text-muted">
-          <Clock className="h-3.5 w-3.5" /> {String(experience.durationHours).replace(".", ",")}h ·{" "}
-          {DIFFICULTY_LABEL[experience.difficulty as Difficulty]}
+          <Clock className="h-3.5 w-3.5" /> {fmt(t.common.hours, { n: decimalL(experience.durationHours, locale) })} ·{" "}
+          {t.difficulty[experience.difficulty] ?? experience.difficulty}
         </span>
         <span>
-          <span className="font-semibold">{brl(experience.pricePerPerson)}</span>
-          <span className="text-muted"> /pessoa</span>
+          <span className="font-semibold">{brlL(experience.pricePerPerson, locale)}</span>
+          <span className="text-muted"> {t.common.perPerson}</span>
         </span>
       </div>
     </Link>
   );
 }
 
-export function KitCard({ kit }: { kit: KitData }) {
+export async function KitCard({ kit }: { kit: KitData }) {
+  const { t, locale } = await getI18n();
   return (
     <Link
       href={`/kits/${kit.slug}`}
@@ -110,7 +116,7 @@ export function KitCard({ kit }: { kit: KitData }) {
       </div>
       <div className="flex flex-col p-5 sm:p-6">
         <span className="text-xs font-semibold uppercase tracking-wider text-clay-600">
-          Kit · {plural(kit.days, "dia", "dias")}
+          {fmt(t.cards.kit, { days: pl(kit.days, t.common.days_one, t.common.days_other) })}
         </span>
         <h3 className="mt-1.5 text-lg font-semibold leading-snug">{kit.title}</h3>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">{kit.summary}</p>
@@ -126,11 +132,11 @@ export function KitCard({ kit }: { kit: KitData }) {
         </ul>
         <div className="mt-auto flex items-end justify-between pt-5">
           <span className="flex items-center gap-1.5 text-sm text-muted">
-            <Users className="h-4 w-4" /> até {kit.maxPeople} pessoas
+            <Users className="h-4 w-4" /> {fmt(t.common.upTo, { n: kit.maxPeople })}
           </span>
           <span className="text-right">
-            <span className="block text-lg font-semibold">{brl(kit.price)}</span>
-            <span className="text-xs text-muted">por família</span>
+            <span className="block text-lg font-semibold">{brlL(kit.price, locale)}</span>
+            <span className="text-xs text-muted">{t.cards.perFamily}</span>
           </span>
         </div>
       </div>

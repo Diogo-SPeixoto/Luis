@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/i18n/client";
 
 export type HeroSlide = {
   id: string;
@@ -18,6 +19,7 @@ export type HeroSlide = {
 
 /** Banners do topo da home (editáveis no admin). Troca sozinho a cada 7s; pausa ao passar o mouse. */
 export function HeroCarousel({ slides, children }: { slides: HeroSlide[]; children: ReactNode }) {
+  const { locale } = useI18n();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = slides.length;
@@ -37,7 +39,7 @@ export function HeroCarousel({ slides, children }: { slides: HeroSlide[]; childr
       className="relative overflow-hidden rounded-[28px] bg-forest-800"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      aria-roledescription="carrossel"
+      aria-roledescription={locale === "en" ? "carousel" : "carrossel"}
     >
       {slides.map((s, i) => (
         <Image
@@ -72,7 +74,7 @@ export function HeroCarousel({ slides, children }: { slides: HeroSlide[]; childr
         <div className="mt-8 max-w-4xl">{children}</div>
         {count > 1 && (
           <div className="absolute right-5 top-5 flex items-center gap-2 sm:right-8 sm:top-8">
-            <button type="button" onClick={() => go(-1)} aria-label="Banner anterior" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35">
+            <button type="button" onClick={() => go(-1)} aria-label={locale === "en" ? "Previous banner" : "Banner anterior"} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35">
               <ChevronLeft className="h-4 w-4" />
             </button>
             <div className="flex gap-1.5">
@@ -87,7 +89,7 @@ export function HeroCarousel({ slides, children }: { slides: HeroSlide[]; childr
                 />
               ))}
             </div>
-            <button type="button" onClick={() => go(1)} aria-label="Próximo banner" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35">
+            <button type="button" onClick={() => go(1)} aria-label={locale === "en" ? "Next banner" : "Próximo banner"} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur hover:bg-white/35">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>

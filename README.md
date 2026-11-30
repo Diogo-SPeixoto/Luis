@@ -66,3 +66,43 @@ A tela de login tem atalhos para preencher cada conta.
 | Comodidades, práticas sustentáveis, categorias, etapas | `src/lib/constants.ts` |
 | Modelo de dados | `prisma/schema.prisma` |
 | Dados de exemplo | `prisma/seed.ts` |
+| Textos em português e inglês | `src/i18n/dictionaries/pt.ts` e `en.ts` |
+| Regras da Comunidade (cálculos) | `src/lib/community/calc.ts` |
+| Serviços da Comunidade (carteira, comissões, campanhas) | `src/lib/community/service.ts` |
+| Regulamento da Comunidade (rascunho) | `src/lib/community/terms.ts` |
+
+## Idioma (PT | EN)
+
+- Seletor **PT | EN** no cabeçalho. A escolha fica no cookie `ne_lang` (1 ano); português é o padrão. As URLs são as mesmas nos dois idiomas.
+- Textos da interface ficam em dicionários tipados (`src/i18n/dictionaries`): o inglês precisa ter exatamente as mesmas chaves do português (o TypeScript confere). Nada é traduzido automaticamente.
+- Servidor: `getI18n()` (`src/i18n/server.ts`). Navegador: `useI18n()` (`src/i18n/client.tsx`).
+- A troca de idioma atualiza a página no lugar (`router.refresh`), sem remontar os componentes: o que já foi digitado em formulários continua lá.
+- Conteúdo cadastrado no admin (nomes e descrições de hospedagens, experiências, banners) aparece como foi cadastrado. Comodidades, práticas sustentáveis e as categorias iniciais têm tradução; os textos editáveis da home usam a tradução padrão em inglês. O painel administrativo continua em português.
+
+## Simulador da página inicial e cidade de origem
+
+- Campo **“De qual cidade você está saindo?”** com sugestões de todos os 5.571 municípios do IBGE (`src/data/municipios-ibge.json`), sempre com a UF. A seleção guarda o código IBGE, então municípios com o mesmo nome em estados diferentes não se confundem.
+- Ao buscar, o servidor valida (cidade escolhida na lista, datas completas e coerentes, 1 a 16 pessoas), registra a solicitação na tabela `QuoteRequest` e leva às hospedagens disponíveis. A cidade de origem também passa a pré-preencher o pedido de reserva.
+- A equipe vê as buscas em `/admin/origens` → “Buscas pelo simulador da página inicial”.
+- Não há cálculo de transporte nem de distância no simulador. A página da casa continua mostrando a estimativa já existente, só para as cidades com coordenadas em `src/lib/geo.ts`.
+
+## Nature Explore Comunidade (indicações e recompensas)
+
+- **Participar:** `/comunidade` (qualquer conta). Painel do participante: `/minha-comunidade`. Regulamento: `/comunidade/regulamento` (**rascunho para revisão jurídica**).
+- **Link exclusivo:** `/c/CODIGO?para=/hospedagens/casa` (QR Code: `&o=qr`; WhatsApp: `&o=wa`). O clique é registrado sem IP, o cookie vale pela janela de atribuição (30 dias por padrão) e a pessoa vai para a página indicada.
+- **Atribuição (regra única):** vale o último clique válido no navegador; sem ele, vale o link pelo qual a pessoa criou a conta (se o clique estiver dentro da janela). Sem autoindicação. Uma comissão por reserva (garantido no banco).
+- **Comissão:** 4,5% do valor elegível (diárias pagas, sem limpeza, extras ou valores pagos com a carteira). Taxa e base ficam gravadas na comissão. Ela fica *pendente* até a estadia acabar **e** o admin validar o pagamento em `/admin/reservas`; reembolsos parciais recalculam proporcionalmente; cancelamentos zeram.
+- **Carteira, com três saldos separados:** comissão em dinheiro (Pix, sem vencimento), Créditos Nature (conversão voluntária 1:1, sem vencimento, não sacáveis) e Bônus Nature (campanhas, com validade). No pedido de reserva, o hóspede usa Créditos/Bônus (bônus que vencem antes primeiro) junto com o pagamento convencional; recusa ou cancelamento devolve cada valor à sua origem.
+- **Admin:** `/admin/comunidade` (indicadores, participantes, financeiro com exportação CSV, campanhas, regras/elegibilidade por hospedagem e auditoria).
+- **Rotina diária** (libera comissões, vence bônus, registra avisos de 30/7 dias, promove Embaixadores): roda ao abrir os painéis e também por `POST /api/comunidade/rotina` com `Authorization: Bearer $CRON_SECRET` (defina `CRON_SECRET` no `.env` e agende no seu provedor).
+- Variáveis opcionais: `SITE_URL` (endereço público usado nos links/QR Codes) e `CRON_SECRET`.
+
+## Testes
+
+```bash
+npm test             # regras da Comunidade (banco separado prisma/test.db)
+npm run build
+npm run test:e2e     # navegador: idioma, simulador, indicação, carteira, admin, celular (banco separado prisma/e2e.db)
+```
+
+Na primeira vez, instale o navegador dos testes: `npx playwright install chromium`.

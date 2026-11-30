@@ -27,6 +27,14 @@ model User {
   favorites     Favorite[]
   reviews       Review[]
   subscriptions Subscription[]
+
+  // Nature Explore Comunidade
+  communityMember    CommunityMember?
+  referredBy         Referral?           @relation("ReferredUser")
+  creditLots         CreditLot[]
+  bonusLots          BonusLot[]
+  walletTransactions WalletTransaction[]
+  quoteRequests      QuoteRequest[]
 }
 
 model City {
@@ -67,37 +75,40 @@ model Category {
 }
 
 model Property {
-  id             String   @id @default(cuid())
-  slug           String   @unique
-  title          String
-  summary        String
-  story          String // "Por trás da casa" — texto humanizado da curadoria
-  hostStory      String?
-  maxGuests      Int
-  bedrooms       Int
-  beds           Int
-  bathrooms      Int
-  suites         Int      @default(0)
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  title            String
+  summary          String
+  story            String // "Por trás da casa" — texto humanizado da curadoria
+  hostStory        String?
+  maxGuests        Int
+  bedrooms         Int
+  beds             Int
+  bathrooms        Int
+  suites           Int      @default(0)
   // JSON: [{ name: "Quarto 1", suite: true, beds: { casal: 1, solteiro: 1, beliche: 0, sofaCama: 0 } }]
-  rooms          String   @default("[]")
-  pricePerNight  Int // em reais
-  cleaningFee    Int      @default(0)
-  amenities      String   @default("[]") // JSON string[]
-  sustainability String   @default("[]") // JSON string[]
-  petFriendly    Boolean  @default(false)
-  kidFriendly    Boolean  @default(true)
-  neighborhood   String?
-  driveTip       String? // dica de estrada / acesso de carro
-  latitude       Float?
-  longitude      Float?
-  videoUrl       String?
-  instagramUrl   String?
-  status         String   @default("RASCUNHO") // RASCUNHO | EM_CURADORIA | PUBLICADO | PAUSADO
-  curation       String   @default("{}") // JSON { visita, fotos, video, redes, sustentavel }
-  curationNotes  String?
-  featured       Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  rooms            String   @default("[]")
+  pricePerNight    Int // em reais
+  cleaningFee      Int      @default(0)
+  amenities        String   @default("[]") // JSON string[]
+  sustainability   String   @default("[]") // JSON string[]
+  petFriendly      Boolean  @default(false)
+  kidFriendly      Boolean  @default(true)
+  neighborhood     String?
+  driveTip         String? // dica de estrada / acesso de carro
+  latitude         Float?
+  longitude        Float?
+  videoUrl         String?
+  instagramUrl     String?
+  status           String   @default("RASCUNHO") // RASCUNHO | EM_CURADORIA | PUBLICADO | PAUSADO
+  curation         String   @default("{}") // JSON { visita, fotos, video, redes, sustentavel }
+  curationNotes    String?
+  featured         Boolean  @default(false)
+  // Comunidade: gera comissão por indicação / aceita Créditos e Bônus Nature
+  referralEligible Boolean  @default(true)
+  walletEligible   Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   typeId  String
   type    Category @relation("PropertyType", fields: [typeId], references: [id])
@@ -184,28 +195,39 @@ model KitItem {
 }
 
 model Booking {
-  id          String   @id @default(cuid())
-  checkIn     DateTime
-  checkOut    DateTime
-  guests      Int
-  message     String?
-  totalPrice  Int // o que o hóspede paga
-  status      String   @default("PENDENTE") // PENDENTE | CONFIRMADA | RECUSADA | CANCELADA
-  originCity  String? // cidade de onde a família sai
-  originState String?
-  distanceKm  Int? // estimativa na hora do pedido
+  id                 String    @id @default(cuid())
+  checkIn            DateTime
+  checkOut           DateTime
+  guests             Int
+  message            String?
+  totalPrice         Int // o que o hóspede paga
+  status             String    @default("PENDENTE") // PENDENTE | CONFIRMADA | RECUSADA | CANCELADA
+  originCity         String? // cidade de onde a família sai
+  originState        String?
+  distanceKm         Int? // estimativa na hora do pedido
   // Clube: noites cobertas pelo crédito e quanto o anfitrião recebe por elas
-  clubNights  Int      @default(0)
-  clubPayout  Int      @default(0)
-  createdAt   DateTime @default(now())
+  clubNights         Int       @default(0)
+  clubPayout         Int       @default(0)
+  // Pagamento e reembolso (validados pela administração)
+  paymentStatus      String    @default("PENDENTE") // PENDENTE | VALIDADO
+  paymentValidatedAt DateTime?
+  refundedAmount     Int       @default(0) // reais devolvidos em dinheiro
+  refundedAt         DateTime?
+  // Comunidade: valor elegível para comissão (reais) e carteira usada (centavos)
+  eligibleAmount     Int?
+  walletCreditUsed   Int       @default(0)
+  walletBonusUsed    Int       @default(0)
+  createdAt          DateTime  @default(now())
 
   guestId    String
   guest      User     @relation(fields: [guestId], references: [id])
   propertyId String
   property   Property @relation(fields: [propertyId], references: [id])
 
-  items      BookingItem[]
-  clubCredit ClubCredit?
+  items              BookingItem[]
+  clubCredit         ClubCredit?
+  commission         Commission?
+  walletTransactions WalletTransaction[]
 }
 
 model BookingItem {
@@ -326,4 +348,248 @@ model ClubCredit {
   subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   bookingId      String?      @unique
   booking        Booking?     @relation(fields: [bookingId], references: [id])
+}
+
+// ---------- Nature Explore Comunidade (indicações, carteira e campanhas) ----------
+// Valores da carteira em CENTAVOS. Status válidos em src/lib/community/constants.ts
+
+model CommunityMember {
+  id                String    @id @default(cuid())
+  code              String    @unique // código do link exclusivo
+  category          String    @default("EXPLORADOR") // EXPLORADOR | EMBAIXADOR | CRIADOR
+  status            String    @default("ATIVO") // ATIVO | SUSPENSO | SAIU
+  verifiedTraveler  Boolean   @default(false) // já se hospedou pela plataforma
+  ambassadorSince   DateTime?
+  ambassadorSource  String? // AUTO | MANUAL
+  creatorStatus     String? // PENDENTE | APROVADO | RECUSADO | SUSPENSO
+  creatorProfile    String    @default("{}") // JSON { links, audience, niche, about }
+  creatorReviewedAt DateTime?
+  pixKeyType        String? // CPF | EMAIL | TELEFONE | ALEATORIA
+  pixKey            String?
+  termsVersion      String
+  termsAcceptedAt   DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+
+  clicks       ReferralClick[]
+  referrals    Referral[]
+  commissions  Commission[]
+  payouts      Payout[]
+  partnerships Partnership[]
+}
+
+/// Clique em um link de indicação. Não guarda IP (LGPD): só um id anônimo do navegador.
+model ReferralClick {
+  id        String   @id @default(cuid())
+  visitorId String
+  path      String   @default("/")
+  source    String   @default("LINK") // LINK | QR | WHATSAPP
+  createdAt DateTime @default(now())
+
+  memberId String
+  member   CommunityMember @relation(fields: [memberId], references: [id])
+
+  @@index([memberId, createdAt])
+  @@index([visitorId])
+}
+
+/// Pessoa que criou conta depois de clicar num link ("pessoa indicada").
+model Referral {
+  id        String   @id @default(cuid())
+  clickId   String?
+  clickedAt DateTime
+  createdAt DateTime @default(now())
+
+  memberId       String
+  member         CommunityMember @relation(fields: [memberId], references: [id])
+  referredUserId String          @unique
+  referredUser   User            @relation("ReferredUser", fields: [referredUserId], references: [id])
+}
+
+/// Uma comissão por reserva (bookingId único impede duplicidade).
+/// Taxa e base ficam travadas na criação: mudanças de regra não alteram comissões já geradas.
+model Commission {
+  id                String    @id @default(cuid())
+  attributionSource String // CLIQUE | CADASTRO
+  clickId           String?
+  attributedAt      DateTime // data do clique que gerou a atribuição
+  rateBps           Int // 450 = 4,5%
+  baseAmount        Int // centavos: valor elegível na criação
+  amount            Int // centavos: comissão atual (recalculada só por reembolso)
+  status            String    @default("PENDENTE") // PENDENTE | DISPONIVEL | SOLICITADO | PAGO | CONTESTADO | CANCELADA | CONVERTIDA
+  releasedAt        DateTime?
+  canceledAt        DateTime?
+  convertedAt       DateTime?
+  note              String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  bookingId  String          @unique
+  booking    Booking         @relation(fields: [bookingId], references: [id])
+  memberId   String
+  member     CommunityMember @relation(fields: [memberId], references: [id])
+  campaignId String?
+  campaign   Campaign?       @relation(fields: [campaignId], references: [id])
+  payoutId   String?
+  payout     Payout?         @relation(fields: [payoutId], references: [id])
+
+  creditLot CreditLot?
+  bonusLots BonusLot[]
+
+  @@index([memberId, status])
+}
+
+/// Pedido de pagamento de comissões via Pix.
+model Payout {
+  id          String    @id @default(cuid())
+  amount      Int // centavos
+  pixKeyType  String
+  pixKey      String
+  status      String    @default("SOLICITADO") // SOLICITADO | PAGO | RECUSADO
+  requestedAt DateTime  @default(now())
+  paidAt      DateTime?
+  receipt     String? // comprovante: id da transação Pix ou link do arquivo
+  adminNote   String?
+  processedBy String?
+
+  memberId    String
+  member      CommunityMember @relation(fields: [memberId], references: [id])
+  commissions Commission[]
+}
+
+/// Créditos Nature: comissão convertida por escolha do participante. Sem vencimento, não sacável.
+model CreditLot {
+  id        String   @id @default(cuid())
+  amount    Int // centavos
+  remaining Int
+  createdAt DateTime @default(now())
+
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  commissionId String     @unique
+  commission   Commission @relation(fields: [commissionId], references: [id])
+}
+
+/// Bônus Nature: crédito promocional de campanha, com validade informada antes da concessão.
+model BonusLot {
+  id         String    @id @default(cuid())
+  amount     Int // centavos
+  remaining  Int
+  grantedAt  DateTime  @default(now())
+  expiresAt  DateTime
+  status     String    @default("ATIVO") // ATIVO | ESGOTADO | EXPIRADO
+  notice30At DateTime?
+  notice7At  DateTime?
+
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  campaignId   String
+  campaign     Campaign    @relation(fields: [campaignId], references: [id])
+  commissionId String?
+  commission   Commission? @relation(fields: [commissionId], references: [id])
+
+  @@unique([campaignId, commissionId])
+  @@index([userId, status, expiresAt])
+}
+
+model Campaign {
+  id                String   @id @default(cuid())
+  name              String
+  description       String
+  conditions        String   @default("")
+  audience          String   @default("[]") // JSON: categorias participantes ([] = todas)
+  propertyIds       String   @default("[]") // JSON: hospedagens elegíveis ([] = todas)
+  bonusType         String   @default("PERCENT") // PERCENT | FIXED
+  bonusValue        Int // PERCENT: pontos-base (300 = 3%) · FIXED: centavos
+  minEligibleAmount Int      @default(0) // centavos
+  startsAt          DateTime
+  endsAt            DateTime
+  bonusValidityDays Int      @default(180)
+  budget            Int      @default(0) // centavos (0 = sem limite)
+  perMemberCap      Int      @default(0) // centavos (0 = sem limite)
+  status            String   @default("ATIVA") // ATIVA | PAUSADA | ENCERRADA
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  commissions Commission[]
+  bonusLots   BonusLot[]
+}
+
+/// Extrato da carteira: toda movimentação de comissão, crédito ou bônus.
+model WalletTransaction {
+  id           String   @id @default(cuid())
+  bucket       String // COMISSAO | CREDITO | BONUS
+  type         String // GERADA | LIBERADA | AJUSTE | CANCELADA | SOLICITADA | PAGA | CONVERSAO | CONCESSAO | USO | ESTORNO | EXPIRACAO
+  amount       Int // centavos (+ entra, − sai)
+  description  String
+  commissionId String?
+  creditLotId  String?
+  bonusLotId   String?
+  payoutId     String?
+  actorId      String?
+  createdAt    DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  bookingId String?
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([bookingId])
+}
+
+/// Histórico de ações administrativas do programa.
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  data      String   @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+}
+
+/// Criadores Parceiros: convite, permuta e produção audiovisual ficam separados da comissão.
+model Partnership {
+  id          String    @id @default(cuid())
+  kind        String // CONVITE | PERMUTA | PRODUCAO
+  title       String
+  description String    @default("")
+  value       Int? // centavos (produção audiovisual)
+  status      String    @default("PROPOSTA") // PROPOSTA | ACEITA | CONCLUIDA | CANCELADA
+  propertyId  String?
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  memberId String
+  member   CommunityMember @relation(fields: [memberId], references: [id])
+}
+
+// ---------- Busca da página inicial (cidade de origem) ----------
+
+/// Cada busca enviada pelo simulador da página inicial. Aparece em "Origem dos hóspedes".
+model QuoteRequest {
+  id              String    @id @default(cuid())
+  originIbge      Int? // código IBGE do município
+  originCity      String
+  originState     String
+  destinationSlug String?
+  checkIn         DateTime?
+  checkOut        DateTime?
+  guests          Int
+  locale          String    @default("pt")
+  visitorId       String?
+  createdAt       DateTime  @default(now())
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id])
+
+  @@index([createdAt])
 }

@@ -4,21 +4,29 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BadgeCheck, Bath, BedDouble, Camera, Car, Check, Clock, Dog, Leaf, MapPin, Navigation, PlayCircle, Star, Users } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { getActiveSubscription, getExperiences, getFavoriteIds, getKits, getPropertyBySlug, ratingOf } from "@/lib/queries";
-import { DIFFICULTY_LABEL, PROPERTY_STATUS_LABEL, type Difficulty, type PropertyStatus } from "@/lib/constants";
-import { describeBeds, parseRooms } from "@/lib/rooms";
-import { cityLabel, ORIGIN_CITIES } from "@/lib/geo";
+import { PROPERTY_STATUS_LABEL, BED_TYPES, type PropertyStatus, type Room } from "@/lib/constants";
+import { parseRooms } from "@/lib/rooms";
+import { cityLabel, formatDuration, ORIGIN_CITIES } from "@/lib/geo";
 import { getOriginText, personalTrip } from "@/lib/origin";
 import { clubContext } from "@/lib/club-server";
+import { walletBalances } from "@/lib/community/service";
+import { referralUrl, siteUrl } from "@/lib/community/queries";
 import { setOrigin } from "@/actions/engagement";
+import { getI18n } from "@/i18n/server";
+import { fmt, pl } from "@/i18n/config";
+import { tr, type Dictionary } from "@/i18n/dictionaries";
+import { decimalL, fullDateL } from "@/i18n/format";
 import { VideoPlayer } from "@/components/site/video-player";
-import { fullDate, parseJsonArray, parseJsonObject, plural } from "@/lib/format";
+import { parseJsonArray, parseJsonObject } from "@/lib/format";
 import { Badge, Container, Skeleton } from "@/components/ui";
 import { Gallery } from "@/components/site/gallery";
 import { BookingCard } from "@/components/site/booking-card";
 import { FavoriteButton } from "@/components/site/favorite-button";
 import { ViewTracker } from "@/components/site/view-tracker";
 import { ExperienceCard } from "@/components/site/cards";
+import { CopyButton } from "@/components/community/client";
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -43,8 +51,26 @@ function DetailSkeleton() {
 type RoadTrip = { from: string; km: number; hours: string; tip: string };
 const str = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
+/** "1 cama de casal e 1 cama de solteiro" no idioma escolhido. */
+function describeBedsL(room: Room, t: Dictionary) {
+  const parts = BED_TYPES.filter((b) => room.beds[b.key]).map((b) => {
+    const n = room.beds[b.key]!;
+    const [one, many] = t.bedTypes[b.key];
+    return `${n} ${n === 1 ? one : many}`;
+  });
+  if (parts.length === 0) return t.property.noBeds;
+  if (parts.length === 1) return parts[0];
+  return `${parts.slice(0, -1).join(", ")} ${t.property.and} ${parts.at(-1)}`;
+}
+
+function adviceL(minutes: number, t: Dictionary) {
+  if (minutes > 9 * 60) return t.property.adviceLong;
+  if (minutes > 4 * 60) return t.property.adviceMid;
+  return t.property.adviceShort;
+}
+
 async function PropertyDetail({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
-  const [{ slug }, sp] = await Promise.all([params, searchParams]);
+  const [{ slug }, sp, { t, locale }] = await Promise.all([params, searchParams, getI18n()]);
   const [property, user] = await Promise.all([getPropertyBySlug(slug), getCurrentUser()]);
   if (!property) notFound();
 
@@ -52,12 +78,14 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
   const isPreview = property.status !== "PUBLICADO";
   if (isPreview && !(user?.role === "ADMIN" || (user && property.ownerId === user.id))) notFound();
 
-  const [experiences, allKits, favorites, originText, subscription] = await Promise.all([
+  const [experiences, allKits, favorites, originText, subscription, wallet, member] = await Promise.all([
     getExperiences(),
     getKits(),
     getFavoriteIds(user?.id),
     getOriginText(user),
     getActiveSubscription(user?.id),
+    user ? walletBalances(user.id) : null,
+    user ? db.communityMember.findUnique({ where: { userId: user.id }, select: { code: true, status: true } }) : null,
   ]);
   const club = await clubContext(subscription);
   const rooms = parseRooms(property.rooms);
@@ -73,9 +101,10 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
   const sustainability = parseJsonArray(property.sustainability);
   const trips = parseJsonObject<RoadTrip[]>(property.city.roadTrips, []);
   const mapsUrl =
-    property.latitude && property.longitude
-      ? `https://www.google.com/maps/search/?api=1&query=${property.latitude},${property.longitude}`
-      : null;
+    property.latitude && property.longitude ? `https://www.google.com/maps/search/?api=1&query=${property.latitude},${property.longitude}` : null;
+  const p = t.property;
+  const c = t.common;
+  const myLink = member?.status === "ATIVO" && property.referralEligible ? referralUrl(await siteUrl(), member.code, `/hospedagens/${property.slug}`) : null;
 
   // Kits gerais da cidade + kits feitos para esta hospedagem
   const kitsForBooking = allKits.filter((k) => k.cityId === property.cityId && (!k.propertyId || k.propertyId === property.id));
@@ -85,7 +114,7 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
       {!isPreview && <ViewTracker propertyId={property.id} />}
       {isPreview && (
         <div className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-100">
-          Pré-visualização: esta hospedagem está como <strong>{PROPERTY_STATUS_LABEL[property.status as PropertyStatus]}</strong> e não aparece para os hóspedes.
+          {p.preview} <strong>{PROPERTY_STATUS_LABEL[property.status as PropertyStatus]}</strong>
         </div>
       )}
 
@@ -95,8 +124,10 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             {rating && (
               <span className="flex items-center gap-1 font-medium">
-                <Star className="h-3.5 w-3.5 fill-ink" /> {rating.toFixed(2).replace(".", ",")} ·{" "}
-                <a href="#avaliacoes" className="underline">{plural(property.reviews.length, "avaliação", "avaliações")}</a>
+                <Star className="h-3.5 w-3.5 fill-ink" /> {decimalL(rating, locale)} ·{" "}
+                <a href="#avaliacoes" className="underline">
+                  {pl(property.reviews.length, c.reviews_one, c.reviews_other)}
+                </a>
               </span>
             )}
             {rating && <span className="text-muted">·</span>}
@@ -118,13 +149,13 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           <div className="flex items-start justify-between gap-6 border-b border-line pb-8">
             <div>
               <h2 className="text-xl font-semibold">
-                {property.type.name}
-                {property.owner && <> · anfitrião: {property.owner.name.split(" ").slice(0, 2).join(" ")}</>}
+                {tr(t.categories, property.type.name)}
+                {property.owner && <> · {fmt(p.host, { name: property.owner.name.split(" ").slice(0, 2).join(" ") })}</>}
               </h2>
               <p className="mt-1 text-muted">
-                {plural(property.maxGuests, "hóspede", "hóspedes")} · {plural(property.bedrooms, "quarto", "quartos")} ·{" "}
-                {plural(property.beds, "cama", "camas")} · {plural(property.bathrooms, "banheiro", "banheiros")}
-                {property.suites > 0 && <> · {plural(property.suites, "suíte", "suítes")}</>}
+                {pl(property.maxGuests, c.guests_one, c.guests_other)} · {pl(property.bedrooms, c.bedrooms_one, c.bedrooms_other)} ·{" "}
+                {pl(property.beds, c.beds_one, c.beds_other)} · {pl(property.bathrooms, c.baths_one, c.baths_other)}
+                {property.suites > 0 && <> · {pl(property.suites, c.suites_one, c.suites_other)}</>}
               </p>
             </div>
             {property.owner?.avatarUrl && (
@@ -134,18 +165,16 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
 
           {/* Destaques */}
           <ul className="space-y-6 border-b border-line py-8">
-            <Highlight icon={BadgeCheck} title="Visitado pela nossa equipe" text="Esta hospedagem passou pela curadoria presencial da Natura Explore." />
-            {sustainability.length >= 3 && (
-              <Highlight icon={Leaf} title="Selo sustentável" text={`${sustainability.length} práticas sustentáveis verificadas.`} />
-            )}
-            {property.petFriendly && <Highlight icon={Dog} title="Aceita pet" text="Seu cachorro também faz parte da família." />}
-            {property.driveTip && <Highlight icon={Car} title="Chegada de carro" text={property.driveTip} />}
+            <Highlight icon={BadgeCheck} title={p.visitedTitle} text={p.visitedText} />
+            {sustainability.length >= 3 && <Highlight icon={Leaf} title={t.cards.sustainable} text={fmt(p.sustainableText, { n: sustainability.length })} />}
+            {property.petFriendly && <Highlight icon={Dog} title={t.listing.pets} text={p.petsText} />}
+            {property.driveTip && <Highlight icon={Car} title={p.carArrival} text={property.driveTip} />}
           </ul>
 
           {/* História */}
           <section className="border-b border-line py-8">
             <p className="text-lg leading-relaxed text-ink/90">{property.summary}</p>
-            <h3 className="mt-8 text-lg font-semibold">Por trás da casa</h3>
+            <h3 className="mt-8 text-lg font-semibold">{p.behind}</h3>
             <p className="mt-2 whitespace-pre-line leading-relaxed text-ink/80">{property.story}</p>
             {property.hostStory && (
               <div className="mt-6 flex gap-4 rounded-2xl bg-sand-50 p-5">
@@ -153,7 +182,7 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
                   <Image src={property.owner.avatarUrl} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-full object-cover" />
                 )}
                 <div>
-                  <p className="font-semibold">Quem recebe você</p>
+                  <p className="font-semibold">{p.whoHosts}</p>
                   <p className="mt-1 text-sm leading-relaxed text-ink/80">{property.hostStory}</p>
                   {property.owner?.bio && <p className="mt-2 text-sm italic text-muted">“{property.owner.bio}”</p>}
                 </div>
@@ -162,20 +191,23 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
             {property.videoUrl && (
               <div className="mt-8">
                 <h3 className="flex items-center gap-2 text-lg font-semibold">
-                  <PlayCircle className="h-5 w-5 text-clay-600" /> Vídeo da curadoria
+                  <PlayCircle className="h-5 w-5 text-clay-600" /> {p.video}
                 </h3>
                 <div className="mt-4">
-                  <VideoPlayer url={property.videoUrl} title={`Vídeo: ${property.title}`} poster={property.images[0]?.url} />
+                  <VideoPlayer url={property.videoUrl} title={`${p.video}: ${property.title}`} poster={property.images[0]?.url} watchLabel={t.experiences.watch} />
                 </div>
               </div>
             )}
             {property.instagramUrl && (
               <div className="mt-6 flex flex-wrap gap-3">
-                {property.instagramUrl && (
-                  <a href={property.instagramUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-ink">
-                    <Camera className="h-4 w-4" /> Ver nas redes sociais
-                  </a>
-                )}
+                <a
+                  href={property.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold hover:border-ink"
+                >
+                  <Camera className="h-4 w-4" /> {p.social}
+                </a>
               </div>
             )}
           </section>
@@ -183,16 +215,16 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           {/* Onde você vai dormir */}
           {rooms.length > 0 && (
             <section className="border-b border-line py-8">
-              <h3 className="text-lg font-semibold">Onde você vai dormir</h3>
+              <h3 className="text-lg font-semibold">{p.sleep}</h3>
               <div className="scrollbar-none -mx-4 mt-5 flex gap-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:px-0 lg:grid-cols-3">
                 {rooms.map((r, i) => (
                   <div key={i} className="w-56 shrink-0 rounded-2xl border border-line p-5 sm:w-auto">
                     <BedDouble className="h-6 w-6 text-ink" strokeWidth={1.5} />
                     <p className="mt-3 font-semibold">{r.name}</p>
-                    <p className="mt-0.5 text-sm text-muted">{describeBeds(r)}</p>
+                    <p className="mt-0.5 text-sm text-muted">{describeBedsL(r, t)}</p>
                     {r.suite && (
                       <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-2.5 py-1 text-xs font-semibold text-forest-800">
-                        <Bath className="h-3.5 w-3.5" /> Suíte
+                        <Bath className="h-3.5 w-3.5" /> {p.suite}
                       </p>
                     )}
                   </div>
@@ -204,11 +236,11 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           {/* Comodidades */}
           {amenities.length > 0 && (
             <section className="border-b border-line py-8">
-              <h3 className="text-lg font-semibold">O que este lugar oferece</h3>
+              <h3 className="text-lg font-semibold">{p.offers}</h3>
               <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                 {amenities.map((a) => (
                   <li key={a} className="flex items-center gap-3 text-ink/85">
-                    <Check className="h-4 w-4 text-forest-600" /> {a}
+                    <Check className="h-4 w-4 text-forest-600" /> {tr(t.amenities, a)}
                   </li>
                 ))}
               </ul>
@@ -219,12 +251,12 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           {sustainability.length > 0 && (
             <section className="border-b border-line py-8">
               <h3 className="flex items-center gap-2 text-lg font-semibold">
-                <Leaf className="h-5 w-5 text-forest-600" /> Cuidado com o lugar
+                <Leaf className="h-5 w-5 text-forest-600" /> {p.care}
               </h3>
               <div className="mt-4 flex flex-wrap gap-2">
                 {sustainability.map((s) => (
                   <Badge key={s} tone="green" className="px-3 py-1.5 text-sm">
-                    {s}
+                    {tr(t.amenities, s)}
                   </Badge>
                 ))}
               </div>
@@ -234,14 +266,14 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           {/* Como chegar */}
           <section className="border-b border-line py-8">
             <h3 className="flex items-center gap-2 text-lg font-semibold">
-              <Car className="h-5 w-5 text-forest-600" /> Pé na estrada
+              <Car className="h-5 w-5 text-forest-600" /> {p.road}
             </h3>
             {property.neighborhood && (
               <p className="mt-2 flex items-center gap-2 text-sm text-muted">
                 <MapPin className="h-4 w-4" /> {property.neighborhood}
                 {mapsUrl && (
                   <a href={mapsUrl} target="_blank" rel="noreferrer" className="font-semibold text-ink underline">
-                    Ver no mapa
+                    {p.seeMap}
                   </a>
                 )}
               </p>
@@ -249,16 +281,16 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
             <div className="mt-5 rounded-2xl bg-forest-800 p-5 text-white sm:p-6">
               {myTrip?.trip ? (
                 <>
-                  <p className="text-sm text-white/70">Saindo de {myTrip.text}</p>
+                  <p className="text-sm text-white/70">{fmt(p.leavingFrom, { city: myTrip.text })}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-1 text-2xl font-semibold">
                     <span className="flex items-center gap-2">
                       <Car className="h-6 w-6 text-clay-400" /> {myTrip.trip.km} km
                     </span>
                     <span className="flex items-center gap-2">
-                      <Clock className="h-6 w-6 text-clay-400" /> cerca de {myTrip.trip.label.split(" · ")[1]}
+                      <Clock className="h-6 w-6 text-clay-400" /> {fmt(p.about, { time: formatDuration(myTrip.trip.minutes) })}
                     </span>
                   </p>
-                  <p className="mt-2 text-sm text-white/80">{myTrip.advice}</p>
+                  <p className="mt-2 text-sm text-white/80">{adviceL(myTrip.trip.minutes, t)}</p>
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     <a
                       href={myTrip.mapsUrl!}
@@ -266,33 +298,29 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
                       rel="noreferrer"
                       className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-ink"
                     >
-                      <Navigation className="h-4 w-4" /> Abrir rota no mapa
+                      <Navigation className="h-4 w-4" /> {p.openRoute}
                     </a>
-                    <OriginForm label="Trocar cidade" defaultValue={myTrip.text} compact />
+                    <OriginForm label={p.changeCity} defaultValue={myTrip.text} compact t={t} />
                   </div>
-                  <p className="mt-3 text-xs text-white/55">Estimativa de estrada a partir do centro da sua cidade. Confira as condições antes de sair.</p>
+                  <p className="mt-3 text-xs text-white/55">{p.estimateNote}</p>
                 </>
               ) : (
                 <>
-                  <p className="font-semibold">De onde vocês vão sair?</p>
-                  <p className="mt-1 text-sm text-white/75">
-                    {myTrip && !myTrip.city
-                      ? `Não encontramos "${myTrip.text}" na nossa base. Tente a cidade grande mais próxima.`
-                      : "Informe sua cidade e mostramos a distância e o tempo de viagem até aqui."}
-                  </p>
+                  <p className="font-semibold">{p.whereFrom}</p>
+                  <p className="mt-1 text-sm text-white/75">{myTrip && !myTrip.city ? fmt(p.notFoundCity, { city: myTrip.text }) : p.askCity}</p>
                   <div className="mt-4">
-                    <OriginForm label="Calcular" defaultValue="" />
+                    <OriginForm label={p.calc} defaultValue="" t={t} />
                   </div>
                 </>
               )}
             </div>
-            <p className="mt-6 text-sm font-semibold">Rotas mais comuns</p>
+            <p className="mt-6 text-sm font-semibold">{p.commonRoutes}</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
-              {trips.map((t) => (
-                <div key={t.from} className="rounded-xl border border-line p-4">
-                  <p className="text-sm text-muted">Saindo de {t.from}</p>
+              {trips.map((tp) => (
+                <div key={tp.from} className="rounded-xl border border-line p-4">
+                  <p className="text-sm text-muted">{fmt(p.leavingFrom, { city: tp.from })}</p>
                   <p className="mt-1 font-semibold">
-                    {t.km} km · {t.hours}
+                    {tp.km} km · {tp.hours}
                   </p>
                 </div>
               ))}
@@ -302,8 +330,8 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           {/* Experiências */}
           {experiences.length > 0 && (
             <section className="border-b border-line py-8">
-              <h3 className="text-lg font-semibold">Experiências para viver por perto</h3>
-              <p className="mt-1 text-sm text-muted">Adicione ao seu pedido de reserva e a gente combina tudo com os parceiros locais.</p>
+              <h3 className="text-lg font-semibold">{p.nearby}</h3>
+              <p className="mt-1 text-sm text-muted">{p.nearbyText}</p>
               <div className="scrollbar-none -mx-4 mt-5 flex gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
                 {experiences.map((e) => (
                   <div key={e.id} className="w-60 shrink-0">
@@ -318,8 +346,8 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
           <section id="avaliacoes" className="py-8">
             <h3 className="flex items-center gap-2 text-lg font-semibold">
               <Star className="h-5 w-5 fill-ink" />
-              {rating ? `${rating.toFixed(2).replace(".", ",")} · ` : ""}
-              {plural(property.reviews.length, "avaliação", "avaliações")}
+              {rating ? `${decimalL(rating, locale)} · ` : ""}
+              {pl(property.reviews.length, c.reviews_one, c.reviews_other)}
             </h3>
             <div className="mt-6 grid gap-8 sm:grid-cols-2">
               {property.reviews.map((r) => (
@@ -332,7 +360,7 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
                     )}
                     <div>
                       <p className="text-sm font-semibold">{r.user.name}</p>
-                      <p className="text-xs text-muted">{fullDate(r.createdAt)}</p>
+                      <p className="text-xs text-muted">{fullDateL(r.createdAt, locale)}</p>
                     </div>
                   </div>
                   <p className="mt-3 text-sm leading-relaxed text-ink/85">{r.comment}</p>
@@ -354,14 +382,16 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
                 title: e.title,
                 price: e.pricePerPerson,
                 perPerson: true,
-                note: `${String(e.durationHours).replace(".", ",")}h · ${DIFFICULTY_LABEL[e.difficulty as Difficulty]}${e.minAge ? ` · a partir de ${e.minAge} anos` : ""}`,
+                note: `${fmt(c.hours, { n: decimalL(e.durationHours, locale) })} · ${t.difficulty[e.difficulty] ?? e.difficulty}${
+                  e.minAge ? ` · ${fmt(c.fromAge, { n: e.minAge })}` : ""
+                }`,
               }))}
               kits={kitsForBooking.map((k) => ({
                 id: k.id,
                 title: k.title,
                 price: k.price,
                 perPerson: false,
-                note: `${plural(k.days, "dia", "dias")} · até ${k.maxPeople} pessoas`,
+                note: `${pl(k.days, c.days_one, c.days_other)} · ${fmt(c.upTo, { n: k.maxPeople })}`,
               }))}
               booked={property.bookings
                 .filter((b) => b.status === "CONFIRMADA")
@@ -375,10 +405,17 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
               origin={myTrip?.text ?? null}
               originOptions={ORIGIN_OPTIONS}
               club={club}
+              wallet={wallet && wallet.spendable > 0 ? { credits: wallet.credits, bonus: wallet.bonus, accepted: property.walletEligible } : null}
             />
             <p className="mt-4 flex items-center justify-center gap-2 text-sm text-muted">
-              <Users className="h-4 w-4" /> Recebe até {plural(property.maxGuests, "pessoa", "pessoas")}
+              <Users className="h-4 w-4" /> {fmt(p.hostsUpTo, { people: pl(property.maxGuests, c.people_one, c.people_other) })}
             </p>
+            {myLink && (
+              <div className="mt-4 rounded-2xl bg-clay-50 p-4 text-sm ring-1 ring-clay-100">
+                <p className="text-ink/80">{p.referralTip}</p>
+                <CopyButton text={myLink} label={p.shareLink} className="mt-3 h-9 w-full" />
+              </div>
+            )}
           </div>
         </aside>
       </div>
@@ -388,7 +425,7 @@ async function PropertyDetail({ params, searchParams }: { params: Params; search
 
 const ORIGIN_OPTIONS = ORIGIN_CITIES.map(cityLabel);
 
-function OriginForm({ label, defaultValue, compact }: { label: string; defaultValue: string; compact?: boolean }) {
+function OriginForm({ label, defaultValue, compact, t }: { label: string; defaultValue: string; compact?: boolean; t: Dictionary }) {
   return (
     <form action={setOrigin} className="flex flex-1 gap-2">
       <input
@@ -396,8 +433,8 @@ function OriginForm({ label, defaultValue, compact }: { label: string; defaultVa
         defaultValue={compact ? "" : defaultValue}
         list="origin-list"
         required
-        placeholder={compact ? "Outra cidade" : "Ex.: Belo Horizonte - MG"}
-        aria-label="Cidade de saída"
+        placeholder={compact ? t.property.otherCity : t.property.cityExample}
+        aria-label={t.property.cityAria}
         className="h-10 min-w-0 flex-1 rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white placeholder:text-white/50 focus:border-white/60 focus:outline-none"
       />
       <datalist id="origin-list">
@@ -423,3 +460,4 @@ function Highlight({ icon: Icon, title, text }: { icon: React.ComponentType<{ cl
     </li>
   );
 }
+
