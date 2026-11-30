@@ -9,13 +9,10 @@
     "lint": "eslint",
     "db:reset": "prisma migrate reset --force",
     "db:seed": "prisma db seed",
-<<<<<<< HEAD
     "db:deploy": "prisma migrate deploy",
     "admin:create": "tsx prisma/create-admin.ts",
-=======
     "test": "node tests/run.mjs",
     "test:e2e": "playwright test",
->>>>>>> 2b6fdd3e65e8f2b41a90901c4ec70b5721c343c9
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -38,14 +35,13 @@
   "devDependencies": {
     "@playwright/test": "^1.55.0",
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
-<<<<<<< HEAD
     "@types/pg": "^8.23.1",
-=======
     "@types/qrcode": "^1.5.5",
->>>>>>> 2b6fdd3e65e8f2b41a90901c4ec70b5721c343c9
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "better-sqlite3": "^12.11.1",
     "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
@@ -56,6 +52,7 @@
   "allowScripts": {
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true,
+    "better-sqlite3@12.11.1": true,
     "esbuild@0.28.2": true
   }
 }
