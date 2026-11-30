@@ -1,14 +1,20 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { estimateTrip, findOriginCity } from "../src/lib/geo";
 import { addMonthsUTC, computeQuote, creditSchedule } from "../src/lib/club";
 import { roomTotals } from "../src/lib/rooms";
 import type { Room } from "../src/lib/constants";
 
+// Dados de DEMONSTRAÇÃO (pessoas, casas e reservas fictícias). Nunca rode no banco de produção.
+if (process.env.SEED_DEMO !== "1") {
+  console.error("Seed de demonstração bloqueado. Ele cria dados fictícios; use só em banco de testes, com SEED_DEMO=1.");
+  process.exit(1);
+}
+
 const db = new PrismaClient({
-  adapter: new PrismaBetterSqlite3({ url: process.env.DATABASE_URL ?? "file:./prisma/dev.db" }),
+  adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL }),
 });
 
 // Fotos de exemplo (Unsplash), conferidas antes de entrar aqui. O admin troca pelas fotos da curadoria.

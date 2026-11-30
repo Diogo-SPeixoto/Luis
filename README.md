@@ -5,22 +5,31 @@ Pilares: **Viagem, Conexão e Sustentabilidade**, com foco em viagens de carro e
 
 ## Como rodar
 
-Requisitos: Node.js 20+.
+Requisitos: Node.js 20+ e um banco Postgres (Supabase).
 
 ```bash
 npm install
 cp .env.example .env          # no Windows (PowerShell): Copy-Item .env.example .env
-npx prisma migrate dev        # cria o banco SQLite em prisma/dev.db
-npm run db:seed               # dados de exemplo
+                              # preencha DATABASE_URL e DIRECT_URL com os dados do Supabase
+npm run db:deploy             # cria as tabelas
+npm run admin:create          # cria a conta de administrador (ADMIN_EMAIL, ADMIN_PASSWORD)
 npm run dev                   # http://localhost:3000
 ```
 
-> No npm 11+, se a instalação avisar sobre "install scripts", libere os pacotes do banco:
-> `npm install-scripts approve prisma @prisma/engines better-sqlite3 esbuild` e rode `npm rebuild`.
+> No npm 11+, se a instalação avisar sobre "install scripts", libere os pacotes:
+> `npm install-scripts approve prisma @prisma/engines esbuild` e rode `npm rebuild`.
 
-Para voltar o banco ao estado inicial a qualquer momento: `npm run db:seed`.
+### Dados de demonstração
 
-## Contas da demo (senha `demo123`)
+`npm run db:seed` cria pessoas, casas e reservas **fictícias**. Ele só roda com `SEED_DEMO=1`
+e deve ser usado apenas em um banco de testes, **nunca no banco de produção**.
+
+## Publicação (Vercel + Supabase)
+
+- Variáveis na Vercel: `DATABASE_URL` (pooler de transação, porta 6543), `DIRECT_URL` (pooler de sessão, porta 5432) e `SESSION_SECRET`.
+- O `vercel.json` roda `prisma migrate deploy` antes do `next build`: as migrações novas são aplicadas a cada publicação.
+
+## Contas da demo (senha `demo123`, só no banco de demonstração)
 
 | Perfil | E-mail | O que vê |
 |---|---|---|
@@ -45,7 +54,7 @@ A tela de login tem atalhos para preencher cada conta.
 ## Tecnologia
 
 - Next.js 16 (App Router, Server Components, Server Actions, Cache Components) + TypeScript + Tailwind CSS 4
-- Prisma 7 + SQLite (`better-sqlite3`). Para ir para Postgres, troque o `provider` em `prisma/schema.prisma` e o adapter em `src/lib/db.ts`.
+- Prisma 7 + Postgres (Supabase), com o adapter `@prisma/adapter-pg` em `src/lib/db.ts`.
 - Login próprio: senha com bcrypt e sessão em cookie JWT (`jose`). `src/proxy.ts` faz a checagem rápida por perfil; cada página e ação confere de novo no servidor.
 
 ## Onde mexer

@@ -1,4 +1,4 @@
-// Natura Explore — modelo de dados da demo
+// Natura Explore — modelo de dados (Postgres / Supabase)
 // Campos de "status" são String; os valores válidos ficam em src/lib/constants.ts
 
 generator client {
@@ -7,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
 }
 
 model User {
