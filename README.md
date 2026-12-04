@@ -26,7 +26,7 @@ npm run dev                   # http://localhost:3000
   A senha é a de `DEMO_PASSWORD` no `.env`. Não apaga nada e não cria reservas, avaliações nem assinantes fictícios.
 - `npm run vitrine:remover`: apaga tudo isso de novo (cidade, categorias e planos ficam). **Rode antes de abrir o site ao público.**
   Se alguma pessoa real tiver reserva ou indicação ligada à vitrine, o script para sem apagar nada.
-- O quadro "Contas de demonstração" da tela de login só aparece no computador de desenvolvimento.
+- Login com um clique nas contas de teste (Hóspede, Proprietária, Administração): aparece no site publicado só com `DEMO_LOGIN=1` na Vercel (sempre no computador de desenvolvimento). **Desligue antes de abrir o site ao público:** `npx vercel env rm DEMO_LOGIN production` e publique de novo.
 
 ### Dados de demonstração
 

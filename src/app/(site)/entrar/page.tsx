@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { LoginForm } from "@/components/site/auth-forms";
 import { Skeleton } from "@/components/ui";
 import { getI18n } from "@/i18n/server";
+import { demoLoginEnabled } from "@/lib/demo";
 
 export const metadata: Metadata = { title: "Entrar" };
 
@@ -31,7 +32,7 @@ async function WithNext({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       {heading}
-      <LoginForm next={typeof sp.next === "string" ? sp.next : undefined} />
+      <LoginForm next={typeof sp.next === "string" ? sp.next : undefined} demo={demoLoginEnabled()} />
     </>
   );
 }

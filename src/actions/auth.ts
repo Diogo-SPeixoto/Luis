@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { createSession, destroySession } from "@/lib/auth";
 import { homeForRole } from "@/lib/session";
+import { DEMO_ACCOUNTS, demoLoginEnabled } from "@/lib/demo";
 import type { Role } from "@/lib/constants";
 import { cookies } from "next/headers";
 import { REF_COOKIE } from "@/lib/community/constants";
@@ -35,6 +36,19 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
     return { error: E.wrong };
   }
+  const role = user.role as Role;
+  await createSession({ userId: user.id, role, name: user.name });
+  redirect(safeNext(formData.get("next")) ?? homeForRole(role));
+}
+
+/** Entra direto numa conta de teste, sem senha. Só funciona com DEMO_LOGIN=1 (ou em desenvolvimento). */
+export async function demoLogin(formData: FormData): Promise<void> {
+  if (!demoLoginEnabled()) redirect("/entrar");
+  const key = String(formData.get("account") ?? "") as keyof typeof DEMO_ACCOUNTS;
+  const email = DEMO_ACCOUNTS[key];
+  if (!email) redirect("/entrar");
+  const user = await db.user.findUnique({ where: { email } });
+  if (!user) redirect("/entrar");
   const role = user.role as Role;
   await createSession({ userId: user.id, role, name: user.name });
   redirect(safeNext(formData.get("next")) ?? homeForRole(role));

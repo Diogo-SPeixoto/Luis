@@ -433,7 +433,7 @@ export const en: Dictionary = {
     create: "Create account",
     noAccount: "Don't have an account?",
     hasAccount: "Already have an account?",
-    demoAccounts: "Demo accounts (password demo123)",
+    demoAccounts: "Sign in with a test account",
     demoGuest: "Guest",
     demoOwner: "Host",
     demoAdmin: "Admin",

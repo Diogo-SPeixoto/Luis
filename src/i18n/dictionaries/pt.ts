@@ -422,7 +422,7 @@ export const pt = {
     create: "Criar conta",
     noAccount: "Ainda não tem conta?",
     hasAccount: "Já tem conta?",
-    demoAccounts: "Contas da demo (senha demo123)",
+    demoAccounts: "Entrar com uma conta de teste",
     demoGuest: "Hóspede",
     demoOwner: "Proprietária",
     demoAdmin: "Administração",
