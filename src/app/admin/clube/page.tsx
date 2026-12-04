@@ -11,12 +11,12 @@ import { PageHeader } from "@/components/dashboard/shell";
 import { Kpi } from "@/components/dashboard/kpi";
 import { PlanForm } from "@/components/admin/plan-form";
 
-export const metadata: Metadata = { title: "Clube Natura" };
+export const metadata: Metadata = { title: "Clube Nature" };
 
 export default function ClubAdminPage() {
   return (
     <>
-      <PageHeader title="Clube Natura" subtitle="Assinantes, receita recorrente, uso das escapadas e configuração dos planos." />
+      <PageHeader title="Clube Nature" subtitle="Assinantes, receita recorrente, uso das escapadas e configuração dos planos." />
       <Suspense fallback={<Skeleton className="h-[700px]" />}>
         <Dashboard />
       </Suspense>
@@ -199,7 +199,7 @@ function Strategy() {
       <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-white/85">
         <li>
           <strong className="text-white">Três degraus.</strong> O Raiz (R$ 39) traz gente para o clube sem custo de hospedagem. O Escapadas
-          vende noites de domingo a quinta, que hoje ficam vazias. O Família Natura é o produto completo.
+          vende noites de domingo a quinta, que hoje ficam vazias. O Família Nature é o produto completo.
         </li>
         <li>
           <strong className="text-white">Preço por casa, não por pessoa.</strong> Cobrar por pessoa pune justamente a família, que é o nosso

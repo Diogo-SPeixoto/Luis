@@ -7,9 +7,20 @@ import { addMonthsUTC, computeQuote, creditSchedule } from "../src/lib/club";
 import { roomTotals } from "../src/lib/rooms";
 import type { Room } from "../src/lib/constants";
 
-// Dados de DEMONSTRAÇÃO (pessoas, casas e reservas fictícias). Nunca rode no banco de produção.
-if (process.env.SEED_DEMO !== "1") {
-  console.error("Seed de demonstração bloqueado. Ele cria dados fictícios; use só em banco de testes, com SEED_DEMO=1.");
+// Dois modos:
+// - SEED_DEMO=1: APAGA o banco e cria a demonstração completa (reservas, avaliações, assinantes fictícios).
+//   Só para banco de testes.
+// - SEED_MODE=vitrine: NÃO apaga nada. Cria hospedagens, experiências, kits, banners, planos do clube e
+//   contas de teste (senha em DEMO_PASSWORD), sem reservas, avaliações ou assinantes fictícios.
+//   Para remover depois: npm run vitrine:remover
+const VITRINE = process.env.SEED_MODE === "vitrine" || process.argv.includes("--vitrine");
+if (!VITRINE && process.env.SEED_DEMO !== "1") {
+  console.error("Escolha o modo: SEED_MODE=vitrine (sem apagar nada) ou SEED_DEMO=1 (apaga tudo; só banco de testes).");
+  process.exit(1);
+}
+const DEMO_PASSWORD = VITRINE ? (process.env.DEMO_PASSWORD ?? "") : "demo123";
+if (VITRINE && DEMO_PASSWORD.length < 10) {
+  console.error("Defina DEMO_PASSWORD (mínimo de 10 caracteres) para as contas de teste.");
   process.exit(1);
 }
 
@@ -73,7 +84,25 @@ today.setUTCHours(0, 0, 0, 0);
 const daysFromNow = (n: number) => new Date(today.getTime() + n * DAY);
 
 async function main() {
+  if (VITRINE) {
+    if ((await db.property.count()) > 0 || (await db.user.count({ where: { email: { endsWith: "@natureexplore.com" } } })) > 0) {
+      console.error("O banco já tem hospedagens ou contas de teste. Para refazer a vitrine, rode antes: npm run vitrine:remover");
+      process.exit(1);
+    }
+  } else {
   console.log("Limpando banco…");
+  await db.walletTransaction.deleteMany();
+  await db.commission.deleteMany();
+  await db.payout.deleteMany();
+  await db.creditLot.deleteMany();
+  await db.bonusLot.deleteMany();
+  await db.referral.deleteMany();
+  await db.referralClick.deleteMany();
+  await db.partnership.deleteMany();
+  await db.communityMember.deleteMany();
+  await db.campaign.deleteMany();
+  await db.auditLog.deleteMany();
+  await db.quoteRequest.deleteMany();
   await db.clubCredit.deleteMany();
   await db.subscription.deleteMany();
   await db.clubPlan.deleteMany();
@@ -92,17 +121,18 @@ async function main() {
   await db.city.deleteMany();
   await db.category.deleteMany();
   await db.user.deleteMany();
+  }
 
-  const passwordHash = await bcrypt.hash("demo123", 10);
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
   console.log("Usuários…");
   const admin = await db.user.create({
-    data: { name: "Equipe Natura Explore", email: "admin@naturaexplore.com", passwordHash, role: "ADMIN", avatarUrl: avatar(12) },
+    data: { name: "Equipe Nature Explore", email: "admin@natureexplore.com", passwordHash, role: "ADMIN", avatarUrl: avatar(12) },
   });
   const marina = await db.user.create({
     data: {
       name: "Marina Alves",
-      email: "proprietario@naturaexplore.com",
+      email: "proprietario@natureexplore.com",
       passwordHash,
       role: "OWNER",
       phone: "(38) 99999-0001",
@@ -113,7 +143,7 @@ async function main() {
   const joao = await db.user.create({
     data: {
       name: "Seu João Pereira",
-      email: "joao@naturaexplore.com",
+      email: "joao@natureexplore.com",
       passwordHash,
       role: "OWNER",
       avatarUrl: avatar(60),
@@ -121,12 +151,12 @@ async function main() {
     },
   });
   const helena = await db.user.create({
-    data: { name: "Helena Costa", email: "hotel@naturaexplore.com", passwordHash, role: "OWNER", avatarUrl: avatar(45) },
+    data: { name: "Helena Costa", email: "hotel@natureexplore.com", passwordHash, role: "OWNER", avatarUrl: avatar(45) },
   });
   const ana = await db.user.create({
-    data: { name: "Ana Ribeiro", email: "hospede@naturaexplore.com", passwordHash, role: "GUEST", avatarUrl: avatar(32), originCity: "Belo Horizonte - MG" },
+    data: { name: "Ana Ribeiro", email: "hospede@natureexplore.com", passwordHash, role: "GUEST", avatarUrl: avatar(32), originCity: "Belo Horizonte - MG" },
   });
-  const extraGuests = await Promise.all(
+  const extraGuests = VITRINE ? [] : await Promise.all(
     [
       ["Carlos Menezes", 15],
       ["Juliana Souza", 44],
@@ -134,7 +164,7 @@ async function main() {
       ["Patrícia Gomes", 26],
     ].map(([name, img], i) =>
       db.user.create({
-        data: { name: String(name), email: `hospede${i + 2}@naturaexplore.com`, passwordHash, role: "GUEST", avatarUrl: avatar(Number(img)) },
+        data: { name: String(name), email: `hospede${i + 2}@natureexplore.com`, passwordHash, role: "GUEST", avatarUrl: avatar(Number(img)) },
       }),
     ),
   );
@@ -727,6 +757,7 @@ async function main() {
     return { originCity: c.name, originState: c.uf, distanceKm: estimateTrip(c, { lat: -18.0022, lng: -43.3858 }).km };
   };
 
+  if (!VITRINE) {
   console.log("Visualizações, reservas e avaliações…");
   const published = properties.filter((p) => p.status === "PUBLICADO");
   const reviewTexts = [
@@ -831,11 +862,14 @@ async function main() {
       { userId: ana.id, propertyId: properties.find((p) => p.slug === "pousada-sempre-viva")!.id },
     ],
   });
+  }
 
   await seedHome();
   await seedClub({ ana, published: properties.filter((p) => p.status === "PUBLICADO"), passwordHash, pickOrigin });
 
-  console.log(`Pronto! Admin: ${admin.email} · Proprietária: ${marina.email} · Hóspede: ${ana.email} · senha: demo123`);
+  console.log(
+    `Pronto! Admin: ${admin.email} · Proprietária: ${marina.email} · Hóspede: ${ana.email} · senha: ${VITRINE ? "a de DEMO_PASSWORD" : "demo123"}`,
+  );
 }
 
 main()
@@ -861,7 +895,7 @@ async function seedHome() {
       {
         placement: "HERO",
         position: 1,
-        eyebrow: "Novo · Clube Natura",
+        eyebrow: "Novo · Clube Nature",
         title: "Uma casa diferente a cada mês",
         subtitle: "12 escapadas por ano no Rio Preto, com limpeza inclusa e um passaporte para colecionar lugares.",
         imageUrl: u("1542718610-a1d656d1884c", 2400),
@@ -881,7 +915,7 @@ async function seedHome() {
       {
         placement: "FAIXA",
         position: 0,
-        eyebrow: "Clube Natura",
+        eyebrow: "Clube Nature",
         title: "12 escapadas por ano, a partir de R$ 590/mês",
         subtitle: "Duas noites por mês numa casa com curadoria, limpeza inclusa e uma casa nova a cada viagem. Ou só os descontos, por R$ 39/mês.",
         imageUrl: IMG.family,
@@ -957,7 +991,7 @@ async function seedClub({
   const familia = await db.clubPlan.create({
     data: {
       slug: "familia",
-      name: "Família Natura",
+      name: "Família Nature",
       tagline: "Fins de semana, casas maiores e crédito que espera por você",
       monthlyPrice: 890,
       creditsPerYear: 12,
@@ -981,6 +1015,7 @@ async function seedClub({
     },
   });
   const plans = [raiz, escapadas, familia];
+  if (VITRINE) return; // na vitrine, só os planos: nenhum assinante fictício
 
   const names = [
     "Fernanda Rocha", "Bruno Carvalho", "Luciana Martins", "Thiago Araújo", "Camila Barbosa", "Rodrigo Teixeira",
@@ -991,11 +1026,11 @@ async function seedClub({
   for (const [i, name] of names.entries()) {
     const plan = plans[i % 3];
     const user = await db.user.create({
-      data: { name, email: `membro${i + 1}@naturaexplore.com`, passwordHash, role: "GUEST", avatarUrl: avatar(((i * 7) % 70) + 1) },
+      data: { name, email: `membro${i + 1}@natureexplore.com`, passwordHash, role: "GUEST", avatarUrl: avatar(((i * 7) % 70) + 1) },
     });
     members.push({ userId: user.id, plan, startMonthsAgo: randInt(1, 11) });
   }
-  // A Ana (hóspede da demo) é do Família Natura há 4 meses
+  // A Ana (hóspede da demo) é do Família Nature há 4 meses
   members.push({ userId: ana.id, plan: familia, startMonthsAgo: 4 });
 
   for (const m of members) {

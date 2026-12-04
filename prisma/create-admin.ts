@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 
-const name = process.env.ADMIN_NAME?.trim() || "Equipe Natura Explore";
+const name = process.env.ADMIN_NAME?.trim() || "Equipe Nature Explore";
 const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD ?? "";
 

@@ -123,21 +123,26 @@ export function SearchBar({
             <span className="hidden h-8 w-px bg-line lg:block" />
           </>
         )}
-        <label className={cn(segment, "cursor-pointer")}>
-          <span className="block text-xs font-semibold">{s.destination}</span>
-          <select
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className="w-full cursor-pointer appearance-none bg-transparent text-sm text-muted focus:outline-none"
-          >
-            {cities.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className={cn("hidden h-8 w-px bg-line", withOrigin ? "lg:block" : "md:block")} />
+        {/* Com um único destino, não há o que escolher: o campo só aparece quando houver mais de um. */}
+        {cities.length > 1 && (
+          <>
+            <label className={cn(segment, "cursor-pointer")}>
+              <span className="block text-xs font-semibold">{s.destination}</span>
+              <select
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full cursor-pointer appearance-none bg-transparent text-sm text-muted focus:outline-none"
+              >
+                {cities.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className={cn("hidden h-8 w-px bg-line", withOrigin ? "lg:block" : "md:block")} />
+          </>
+        )}
         <button
           type="button"
           onClick={() => setPanel(panel === "dates" ? null : "dates")}

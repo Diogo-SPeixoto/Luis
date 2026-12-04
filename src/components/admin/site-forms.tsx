@@ -83,7 +83,7 @@ export function BannerForm({ banner, placement }: { banner?: BannerValues; place
           </Select>
         </Field>
         <Field label="Chamada (texto pequeno acima do título)">
-          <Input name="eyebrow" defaultValue={b?.eyebrow ?? ""} placeholder="Ex.: Novo · Clube Natura" />
+          <Input name="eyebrow" defaultValue={b?.eyebrow ?? ""} placeholder="Ex.: Novo · Clube Nature" />
         </Field>
       </div>
       <Field label="Título">

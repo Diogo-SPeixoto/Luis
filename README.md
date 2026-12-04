@@ -1,4 +1,4 @@
-# Natura Explore — demo
+# Nature Explore — demo
 
 Plataforma de hospedagens com curadoria e experiências na natureza, começando por **São Gonçalo do Rio Preto (MG)**.
 Pilares: **Viagem, Conexão e Sustentabilidade**, com foco em viagens de carro em família.
@@ -19,6 +19,15 @@ npm run dev                   # http://localhost:3000
 > No npm 11+, se a instalação avisar sobre "install scripts", libere os pacotes:
 > `npm install-scripts approve prisma @prisma/engines esbuild` e rode `npm rebuild`.
 
+### Vitrine (casas e contas de teste no site publicado)
+
+- `npm run vitrine:criar`: cria 8 hospedagens (6 publicadas, 1 em curadoria, 1 rascunho), 6 experiências, 3 kits,
+  banners, planos do clube e contas de teste: `admin@`, `proprietario@`, `joao@`, `hotel@` e `hospede@natureexplore.com`.
+  A senha é a de `DEMO_PASSWORD` no `.env`. Não apaga nada e não cria reservas, avaliações nem assinantes fictícios.
+- `npm run vitrine:remover`: apaga tudo isso de novo (cidade, categorias e planos ficam). **Rode antes de abrir o site ao público.**
+  Se alguma pessoa real tiver reserva ou indicação ligada à vitrine, o script para sem apagar nada.
+- O quadro "Contas de demonstração" da tela de login só aparece no computador de desenvolvimento.
+
 ### Dados de demonstração
 
 `npm run db:seed` cria pessoas, casas e reservas **fictícias**. Ele só roda com `SEED_DEMO=1`
@@ -33,9 +42,9 @@ e deve ser usado apenas em um banco de testes, **nunca no banco de produção**.
 
 | Perfil | E-mail | O que vê |
 |---|---|---|
-| Hóspede | hospede@naturaexplore.com | Busca, página da casa, pedido de reserva com experiências, minhas viagens, favoritos. É membro do **Família Natura** (clube) |
-| Proprietária | proprietario@naturaexplore.com | `/proprietario`: visualizações, pedidos, receita, ocupação, calendário, aceitar/recusar, sugerir alteração |
-| Administração | admin@naturaexplore.com | `/admin`: curadoria, hospedagens (quartos, suítes, fotos), experiências, kits, reservas, origem dos hóspedes, clube, página inicial, categorias e usuários |
+| Hóspede | hospede@natureexplore.com | Busca, página da casa, pedido de reserva com experiências, minhas viagens, favoritos. É membro do **Família Nature** (clube) |
+| Proprietária | proprietario@natureexplore.com | `/proprietario`: visualizações, pedidos, receita, ocupação, calendário, aceitar/recusar, sugerir alteração |
+| Administração | admin@natureexplore.com | `/admin`: curadoria, hospedagens (quartos, suítes, fotos), experiências, kits, reservas, origem dos hóspedes, clube, página inicial, categorias e usuários |
 
 A tela de login tem atalhos para preencher cada conta.
 
@@ -49,7 +58,7 @@ A tela de login tem atalhos para preencher cada conta.
 - **Categorias:** tipos de hospedagem (casa, chalé, motorhome…) e de experiência (caiaque, mergulho…) são criados em `/admin/categorias`.
 - **Página inicial:** banners do carrossel, faixas promocionais e textos das seções são editados em `/admin/pagina-inicial`.
 - **Cidade de origem:** o hóspede informa de onde sai no pedido de reserva (ou na página da casa). A página mostra a distância e o tempo estimado de carro (linha reta × fator de estrada, sem API externa) e o admin acompanha em `/admin/origens`.
-- **Clube Natura (assinatura):** três planos. *Clube Raiz* (R$ 39, só descontos), *Escapadas* (R$ 590, 2 noites/mês de domingo a quinta, casas até R$ 500, crédito vale só no mês) e *Família Natura* (R$ 890, fins de semana, todas as casas, crédito acumula 1 mês). Cada escapada é numa casa diferente (passaporte). O anfitrião recebe um repasse da diária nas noites do clube. Na demo a assinatura é ativada sem cobrança. Planos e regras são editados em `/admin/clube`.
+- **Clube Nature (assinatura):** três planos. *Clube Raiz* (R$ 39, só descontos), *Escapadas* (R$ 590, 2 noites/mês de domingo a quinta, casas até R$ 500, crédito vale só no mês) e *Família Nature* (R$ 890, fins de semana, todas as casas, crédito acumula 1 mês). Cada escapada é numa casa diferente (passaporte). O anfitrião recebe um repasse da diária nas noites do clube. Na demo a assinatura é ativada sem cobrança. Planos e regras são editados em `/admin/clube`.
 
 ## Tecnologia
 

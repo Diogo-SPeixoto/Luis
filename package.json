@@ -1,5 +1,5 @@
 {
-  "name": "natura-explore",
+  "name": "nature-explore",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,6 +11,8 @@
     "db:seed": "prisma db seed",
     "db:deploy": "prisma migrate deploy",
     "admin:create": "tsx prisma/create-admin.ts",
+    "vitrine:criar": "tsx prisma/seed.ts --vitrine",
+    "vitrine:remover": "tsx prisma/remove-vitrine.ts",
     "test": "node tests/run.mjs",
     "test:e2e": "playwright test",
     "postinstall": "prisma generate"

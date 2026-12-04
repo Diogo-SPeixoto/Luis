@@ -14,6 +14,8 @@ import { dateRangeL } from "@/i18n/format";
 import { CardGridSkeleton, Container, EmptyState, ButtonLink, Skeleton } from "@/components/ui";
 import { PropertyCard } from "@/components/site/cards";
 import { SearchBar } from "@/components/site/search-bar";
+import { getOriginText } from "@/lib/origin";
+import { municipioByLabel } from "@/lib/municipios";
 
 export const metadata: Metadata = { title: "Hospedagens" };
 
@@ -36,10 +38,16 @@ export default function PropertiesPage({ searchParams }: { searchParams: SearchP
 }
 
 async function TopSearch() {
-  const cities = await getCities();
+  const user = await getCurrentUser();
+  const [cities, originText] = await Promise.all([getCities(), getOriginText(user)]);
   return (
     <div className="mx-auto max-w-4xl">
-      <SearchBar compact cities={cities.map((c) => ({ slug: c.slug, name: `${c.name}, ${c.state}` }))} />
+      <SearchBar
+        compact
+        withOrigin
+        initialOrigin={municipioByLabel(originText)}
+        cities={cities.map((c) => ({ slug: c.slug, name: `${c.name}, ${c.state}` }))}
+      />
     </div>
   );
 }

@@ -53,7 +53,7 @@ export const HOME_TEXT_FIELDS = [
     group: "Curadoria",
     key: "curation.subtitle",
     label: "Subtítulo",
-    default: "Nenhuma hospedagem entra na Natura Explore sem passar por estas etapas.",
+    default: "Nenhuma hospedagem entra na Nature Explore sem passar por estas etapas.",
     long: true,
   },
 ] as const;

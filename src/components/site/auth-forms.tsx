@@ -7,9 +7,9 @@ import { Button, Field, Input } from "@/components/ui";
 import { useI18n } from "@/i18n/client";
 
 const DEMO = [
-  { key: "demoGuest", email: "hospede@naturaexplore.com" },
-  { key: "demoOwner", email: "proprietario@naturaexplore.com" },
-  { key: "demoAdmin", email: "admin@naturaexplore.com" },
+  { key: "demoGuest", email: "hospede@natureexplore.com" },
+  { key: "demoOwner", email: "proprietario@natureexplore.com" },
+  { key: "demoAdmin", email: "admin@natureexplore.com" },
 ] as const;
 
 export function LoginForm({ next }: { next?: string }) {
@@ -41,24 +41,27 @@ export function LoginForm({ next }: { next?: string }) {
         </Link>
       </p>
 
-      <div className="mt-8 rounded-2xl bg-sand-50 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted">{A.demoAccounts}</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          {DEMO.map((d) => (
-            <button
-              key={d.email}
-              type="button"
-              onClick={() => {
-                if (emailRef.current) emailRef.current.value = d.email;
-                if (passRef.current) passRef.current.value = "demo123";
-              }}
-              className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium hover:border-ink"
-            >
-              {A[d.key]}
-            </button>
-          ))}
+      {/* Atalhos com a senha da demonstração: só no computador de desenvolvimento, nunca no site publicado. */}
+      {process.env.NODE_ENV !== "production" && (
+        <div className="mt-8 rounded-2xl bg-sand-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{A.demoAccounts}</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {DEMO.map((d) => (
+              <button
+                key={d.email}
+                type="button"
+                onClick={() => {
+                  if (emailRef.current) emailRef.current.value = d.email;
+                  if (passRef.current) passRef.current.value = "demo123";
+                }}
+                className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium hover:border-ink"
+              >
+                {A[d.key]}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

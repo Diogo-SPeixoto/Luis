@@ -166,7 +166,7 @@ test("simulador em inglês: mensagens e envio", async ({ page }) => {
 });
 
 test("admin vê as buscas com a cidade de origem", async ({ page }) => {
-  await login(page, "admin@naturaexplore.com");
+  await login(page, "admin@natureexplore.com");
   await page.goto("/admin/origens");
   await expect(page.getByRole("heading", { name: "Buscas pelo simulador da página inicial" })).toBeVisible();
   await expect(page.getByRole("cell", { name: /Belo Horizonte - MG/ }).first()).toBeVisible();
@@ -180,7 +180,7 @@ let propertyPath = "";
 const referredEmail = `indicado-${Date.now()}@teste.local`;
 
 test("comunidade: adesão do Explorador e link exclusivo", async ({ page }) => {
-  await login(page, "hospede@naturaexplore.com");
+  await login(page, "hospede@natureexplore.com");
   await page.goto("/comunidade");
   await page.getByRole("button", { name: "Quero participar" }).click();
   // Sem aceitar o regulamento o navegador bloqueia (campo obrigatório)
@@ -237,7 +237,7 @@ test("comunidade: clique, cadastro e reserva indicada geram comissão pendente",
 test("comunidade: liberação após estadia concluída + pagamento validado, Pix e conversão", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
   // Admin aceita o pedido e valida o pagamento
-  await login(page, "admin@naturaexplore.com");
+  await login(page, "admin@natureexplore.com");
   await page.goto("/admin/reservas?status=PENDENTE");
   const row = page.locator("div.flex.flex-col.gap-4.p-5").filter({ hasText: "Bruna Indicada Teste" });
   await row.getByRole("button", { name: "Aceitar" }).click();
@@ -257,7 +257,7 @@ test("comunidade: liberação após estadia concluída + pagamento validado, Pix
 
   // Participante vê a comissão disponível
   await page.context().clearCookies();
-  await login(page, "hospede@naturaexplore.com");
+  await login(page, "hospede@natureexplore.com");
   await page.goto("/minha-comunidade");
   await expect(page.getByRole("heading", { name: "Comissões disponíveis" })).toBeVisible();
   db = sql();
@@ -281,7 +281,7 @@ test("comunidade: liberação após estadia concluída + pagamento validado, Pix
 
   // Admin paga com comprovante
   await page.context().clearCookies();
-  await login(page, "admin@naturaexplore.com");
+  await login(page, "admin@natureexplore.com");
   await page.goto("/admin/comunidade/financeiro?aba=saques");
   await page.locator('input[name="receipt"]').first().fill("E2E-PIX-0001");
   await page.getByRole("button", { name: "Marcar como pago" }).first().click();
@@ -294,7 +294,7 @@ test("comunidade: liberação após estadia concluída + pagamento validado, Pix
 test("comunidade: campanha com bônus, conversão em créditos e uso combinado no checkout", async ({ page, browser }) => {
   page.on("dialog", (d) => d.accept());
   // Admin cria a campanha (3%, 180 dias)
-  await login(page, "admin@naturaexplore.com");
+  await login(page, "admin@natureexplore.com");
   await page.goto("/admin/comunidade/campanhas/nova");
   await page.locator('input[name="name"]').fill("Campanha E2E");
   await page.locator('textarea[name="description"]').fill("Bônus de teste para reservas indicadas.");
@@ -304,7 +304,7 @@ test("comunidade: campanha com bônus, conversão em créditos e uso combinado n
 
   const db = sql();
   const guest = db.prepare("select id from User where email=?").get(referredEmail) as { id: string };
-  const member = db.prepare("select m.id, m.userId from CommunityMember m join User u on u.id=m.userId where u.email='hospede@naturaexplore.com'").get() as { id: string; userId: string };
+  const member = db.prepare("select m.id, m.userId from CommunityMember m join User u on u.id=m.userId where u.email='hospede@natureexplore.com'").get() as { id: string; userId: string };
   const campaign = db.prepare("select id from Campaign where name='Campanha E2E'").get() as { id: string };
   db.close();
   expect(guest && member && campaign).toBeTruthy();
@@ -339,7 +339,7 @@ test("comunidade: campanha com bônus, conversão em créditos e uso combinado n
 
   // Participante: comissão liberada + bônus com validade; converte a comissão
   await page.context().clearCookies();
-  await login(page, "hospede@naturaexplore.com");
+  await login(page, "hospede@natureexplore.com");
   await page.goto("/minha-comunidade");
   await expect(page.getByText(/vencem em/).first()).toBeVisible(); // lote de bônus com vencimento
   await page.getByRole("button", { name: "Converter em Créditos" }).first().click();
@@ -387,7 +387,7 @@ test("comunidade: campanha com bônus, conversão em créditos e uso combinado n
 
 test("admin: gestão de participantes, financeiro, regras e auditoria", async ({ page }) => {
   page.on("dialog", (d) => d.accept());
-  await login(page, "admin@naturaexplore.com");
+  await login(page, "admin@natureexplore.com");
   await page.goto("/admin/comunidade");
   await expect(page.getByRole("heading", { name: "Quem mais gera reservas" })).toBeVisible();
   await expect(page.getByRole("cell", { name: /Ana/ }).first()).toBeVisible();
@@ -431,7 +431,7 @@ test("celular @mobile: home, simulador, comunidade e reserva sem rolagem horizon
   expect(await noHorizontalScroll(page)).toBe(true);
   await page.goto("/comunidade");
   expect(await noHorizontalScroll(page)).toBe(true);
-  await login(page, "hospede@naturaexplore.com");
+  await login(page, "hospede@natureexplore.com");
   await page.goto("/minha-comunidade");
   await expect(page.getByText("Your wallet")).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);

@@ -55,7 +55,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
         <PageHeader title={`Olá, ${user.name.split(" ")[0]}`} />
         <EmptyState
           title="Você ainda não tem imóveis cadastrados"
-          text="A equipe da Natura Explore cadastra o imóvel depois da visita de curadoria. Fale com a gente para agendar."
+          text="A equipe da Nature Explore cadastra o imóvel depois da visita de curadoria. Fale com a gente para agendar."
         />
       </>
     );
@@ -111,7 +111,7 @@ async function Overview({ searchParams }: { searchParams: SearchParams }) {
 
       <Card className="mt-6 p-5 sm:p-6">
         <h2 className="font-semibold">Visualizações por dia</h2>
-        <p className="mb-4 text-sm text-muted">Quantas vezes a página {selected ? "da casa" : "das suas casas"} foi aberta na Natura Explore.</p>
+        <p className="mb-4 text-sm text-muted">Quantas vezes a página {selected ? "da casa" : "das suas casas"} foi aberta na Nature Explore.</p>
         <ViewsChart data={metrics.series} />
       </Card>
 

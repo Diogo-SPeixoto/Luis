@@ -11,7 +11,7 @@ const NAV = [
   { href: "/admin/kits", label: "Kits" },
   { href: "/admin/reservas", label: "Reservas" },
   { href: "/admin/origens", label: "Origem dos hóspedes" },
-  { href: "/admin/clube", label: "Clube Natura" },
+  { href: "/admin/clube", label: "Clube Nature" },
   { href: "/admin/comunidade", label: "Comunidade" },
   { href: "/admin/pagina-inicial", label: "Página inicial" },
   { href: "/admin/categorias", label: "Categorias" },

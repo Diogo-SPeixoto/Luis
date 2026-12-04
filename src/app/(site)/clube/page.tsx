@@ -16,7 +16,7 @@ import { ButtonLink, Container, Skeleton } from "@/components/ui";
 import { ActionButton } from "@/components/action-button";
 
 export const metadata: Metadata = {
-  title: "Clube Natura",
+  title: "Clube Nature",
   description: "Assinatura de viagens: uma escapada por mês numa casa diferente em São Gonçalo do Rio Preto.",
 };
 

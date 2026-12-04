@@ -1,5 +1,5 @@
 export const BRAND = {
-  name: "Natura Explore",
+  name: "Nature Explore",
   tagline: "Hospedagens com alma e experiências na natureza",
   pillars: [
     {

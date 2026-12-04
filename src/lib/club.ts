@@ -1,4 +1,4 @@
-// Regras do Clube Natura e cálculo de preço da reserva.
+// Regras do Clube Nature e cálculo de preço da reserva.
 // Funções puras: rodam no navegador (prévia do card de reserva) e no servidor (valor oficial).
 
 export type PlanRules = {
